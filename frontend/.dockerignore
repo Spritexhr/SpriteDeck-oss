@@ -1,0 +1,12 @@
+node_modules
+dist
+dist-ssr
+.vite
+.git
+.gitignore
+.DS_Store
+*.log
+.env
+.env.*
+coverage
+tests

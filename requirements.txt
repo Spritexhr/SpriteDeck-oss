@@ -1,0 +1,22 @@
+# Django Web 框架
+Django>=5.0,<6.0
+
+# 后台 UI 美化
+django-jazzmin>=3.0.0
+
+# 图像处理（用于试卷原题扫描图片裁剪与处理）
+Pillow>=10.0.0
+
+# HTTP 请求库（用于调用视觉大模型 API 接口进行切题）
+requests>=2.30.0
+
+# 生产级 WSGI / ASGI 服务器
+gunicorn>=22.0.0
+uvicorn>=0.30.0
+starlette>=0.38.0
+
+# MCP (Model Context Protocol) 服务端
+mcp>=2.2.0
+
+# 请求/响应数据校验 Schema (Pydantic v2)
+pydantic>=2.0.0

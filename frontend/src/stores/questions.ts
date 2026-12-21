@@ -1,0 +1,199 @@
+import { defineStore } from 'pinia'
+import { ref, reactive } from 'vue'
+import type { Question, Chapter, PaperMeta, SubjectQuestionTypeMeta } from '@/types'
+
+export interface QuestionFilters {
+  search: string
+  subject: string
+  chapter: string
+  paper_category: string
+  paper_sequence: string
+  type: string
+  difficulty: string
+  order: string
+  has_raw_image: boolean
+  has_diagram: boolean
+}
+
+const STORAGE_FILTERS_KEY = 'knowledge_question_filters'
+const STORAGE_PAGE_KEY = 'knowledge_question_page'
+const STORAGE_SCROLL_KEY = 'knowledge_question_scroll'
+
+function getInitialFilters(): QuestionFilters {
+  const defaultFilters: QuestionFilters = {
+    search: '',
+    subject: '',
+    chapter: '',
+    paper_category: '',
+    paper_sequence: '',
+    type: '',
+    difficulty: '',
+    order: '-year',
+    has_raw_image: false,
+    has_diagram: false,
+  }
+
+  try {
+    const saved = sessionStorage.getItem(STORAGE_FILTERS_KEY)
+    if (saved) {
+      const parsed = JSON.parse(saved)
+      delete parsed.year
+      return { ...defaultFilters, ...parsed }
+    }
+  } catch (e) {
+    // 忽略异常，使用默认值
+  }
+  return defaultFilters
+}
+
+function getInitialPage(): number {
+  try {
+    const saved = sessionStorage.getItem(STORAGE_PAGE_KEY)
+    if (saved) {
+      const p = parseInt(saved, 10)
+      if (!isNaN(p) && p > 0) return p
+    }
+  } catch (e) {
+    // 忽略异常
+  }
+  return 1
+}
+
+function getInitialScroll(): number {
+  try {
+    const saved = sessionStorage.getItem(STORAGE_SCROLL_KEY)
+    if (saved) {
+      const s = parseInt(saved, 10)
+      if (!isNaN(s) && s >= 0) return s
+    }
+  } catch (e) {
+    // 忽略异常
+  }
+  return 0
+}
+
+export const useQuestionsStore = defineStore('questions', () => {
+  // 筛选过滤条件
+  const filters = reactive<QuestionFilters>(getInitialFilters())
+
+  // 分页状态
+  const currentPage = ref<number>(getInitialPage())
+  const totalPages = ref<number>(1)
+  const totalCount = ref<number>(0)
+
+  // 缓存的题目列表数据（避免返回时重新出现全屏骨架屏跳变）
+  const questions = ref<Question[]>([])
+
+  // 元数据缓存（避免重复调用 /meta/ 接口）
+  const subjectsList = ref<Array<{ id: number; name: string; code: string; question_count: number }>>([])
+  const allChaptersList = ref<Chapter[]>([])
+  const yearsList = ref<number[]>([])
+  const papersList = ref<PaperMeta[]>([])
+  const typesList = ref<SubjectQuestionTypeMeta[]>([])
+  const isMetaLoaded = ref<boolean>(false)
+
+  // 滚动条位置与最后查看的题目 ID（用于平滑回到原位及视觉焦点定位）
+  const scrollTop = ref<number>(getInitialScroll())
+  const lastViewedQuestionId = ref<number | null>(null)
+
+  // 标记是否已经初次加载过列表数据
+  const isInitialized = ref<boolean>(false)
+
+  function persistState() {
+    try {
+      sessionStorage.setItem(STORAGE_FILTERS_KEY, JSON.stringify(filters))
+      sessionStorage.setItem(STORAGE_PAGE_KEY, String(currentPage.value))
+      sessionStorage.setItem(STORAGE_SCROLL_KEY, String(scrollTop.value))
+    } catch (e) {
+      // 忽略存储限制
+    }
+  }
+
+  function setScrollPosition(top: number) {
+    scrollTop.value = Math.max(0, top)
+    try {
+      sessionStorage.setItem(STORAGE_SCROLL_KEY, String(scrollTop.value))
+    } catch (e) {
+      // 忽略
+    }
+  }
+
+  function setLastViewedId(id: number | null) {
+    lastViewedQuestionId.value = id
+  }
+
+  function setQuestionsData(data: {
+    results: Question[]
+    page: number
+    num_pages: number
+    total: number
+  }) {
+    questions.value = data.results
+    currentPage.value = data.page
+    totalPages.value = data.num_pages
+    totalCount.value = data.total
+    isInitialized.value = true
+    persistState()
+  }
+
+  function setMetaData(meta: {
+    subjects: Array<{ id: number; name: string; code: string; question_count: number }>
+    chapters?: Chapter[]
+    years: number[]
+    papers?: PaperMeta[]
+    types: SubjectQuestionTypeMeta[]
+  }) {
+    subjectsList.value = meta.subjects
+    allChaptersList.value = meta.chapters || []
+    yearsList.value = meta.years
+    papersList.value = meta.papers || []
+    typesList.value = meta.types
+    isMetaLoaded.value = true
+  }
+
+  function updateFilters(newFilters: Partial<QuestionFilters>) {
+    Object.assign(filters, newFilters)
+    persistState()
+  }
+
+  function resetFilters() {
+    filters.search = ''
+    filters.subject = ''
+    filters.chapter = ''
+    filters.paper_category = ''
+    filters.paper_sequence = ''
+    filters.type = ''
+    filters.difficulty = ''
+    filters.order = '-year'
+    filters.has_raw_image = false
+    filters.has_diagram = false
+    currentPage.value = 1
+    scrollTop.value = 0
+    lastViewedQuestionId.value = null
+    persistState()
+  }
+
+  return {
+    filters,
+    currentPage,
+    totalPages,
+    totalCount,
+    questions,
+    subjectsList,
+    allChaptersList,
+    yearsList,
+    papersList,
+    typesList,
+    isMetaLoaded,
+    scrollTop,
+    lastViewedQuestionId,
+    isInitialized,
+    setScrollPosition,
+    setLastViewedId,
+    setQuestionsData,
+    setMetaData,
+    updateFilters,
+    resetFilters,
+    persistState,
+  }
+})

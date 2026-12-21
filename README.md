@@ -1,0 +1,246 @@
+# Knowledge DB
+
+**面向理工科与备考学习的自托管智能题库、错题复盘、交互式思维导图与 MCP AI 协作工作台（单用户开源版）。**
+
+![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)
+![Backend: Django 5.2](https://img.shields.io/badge/Backend-Django%205.2-092E20.svg)
+![Frontend: Vue 3 + TypeScript](https://img.shields.io/badge/Frontend-Vue%203%20%2B%20TS-42b883.svg)
+![Protocol: MCP](https://img.shields.io/badge/Protocol-MCP%20Streamable%20HTTP-0f766e.svg)
+![Mode: Single--User Self--Hosted](https://img.shields.io/badge/Mode-Single--User%20Self--Hosted-1d4ed8.svg)
+
+> Knowledge DB 保留了完整的学科/试卷/考点/错题数据模型，通过配置层以 **`SINGLE_USER_MODE=true`** 与 **`MAX_USERS=1`** 运行，开箱即服务于个人深度学习。同时内置独立 MCP 服务，让 Cursor、Claude Code、Gemini 等 AI 客户端直接成为你的私域知识库助教。
+
+---
+
+## 核心亮点
+
+- **多维题库与考频反推**：按「科目 → 试卷类别 → 卷次 → 章节 → 考点」组织题目，避免真题与模拟卷混淆；关联考点后通过信号自动反向计算真题考查频次。
+- **错题深度复盘工坊**：支持完整拍照/截图保留（无需强制裁切）、错因根因分类、掌握度星级（0～3 星）、周度复盘节奏与自定义私有错题本。
+- **交互式思维导图 & 错题联动**：内置 4 套主题与 4 种布局，支持 KaTeX 原生公式、裸写工程公式自动规范化、以及在知识点节点上直接挂接待攻克错题与徽标汇总。
+- **全离线 LaTeX / 化学式渲染**：前端集成 KaTeX + `mhchem` 扩展（支持 `\ce{...}` 化学式与 `\pu{...}` 单位），Django Admin 集成静态化 MathJax，内网与离线环境同样清晰渲染。
+- **学习日记、番茄钟与回收站**：内置每日专注记录、番茄钟自动汇总与原子化回收站批次恢复，降低误删风险。
+- **原生 MCP AI 协作中枢**：独立提供 Streamable HTTP (`/mcp`)、兼容 SSE (`/sse`)、OAuth 2.1 (PKCE) 与短期图片上传票据 (`/uploads`)，并内建 LaTeX 排版质检与原地原子修复闭环。
+- **严格单用户自托管**：默认关闭公开注册，首次启动可通过 Web 向导、环境变量或 CLI 创建唯一所有者账号，数据 100% 留存在你自己的设备上。
+
+---
+
+## 与普通错题本的区别
+
+| 对比维度 | 普通拍照错题本 App | 通用笔记软件 (Notion / Obsidian) | Knowledge DB (本项目) |
+| :--- | :--- | :--- | :--- |
+| **数据结构** | 以单张图片/文件夹堆叠为主 | 自由文档，需手工维护模板与双链 | 强结构化关系模型（试卷/章节/考点/错题/导图联动） |
+| **公式与化学式** | 识别后常为静态图片或乱码 | 依赖插件配置，导图内公式体验参差 | 前后端全离线 KaTeX / MathJax + `mhchem` 原生渲染 + 裸公式规范化 |
+| **考频与薄弱点定位** | 仅支持简单标签筛选 | 需自行写查询公式/脚本 | 考点考频自动反推，思维导图实时聚合待攻克错题数量 |
+| **AI 协同深度** | 内置封闭 AI，难以接入自有模型 | 需第三方插件或复制粘贴上下文 | 原生 MCP 服务（低 Token 投影查询、质量自检、原地原子修复） |
+| **图片传给 AI 的成本** | 多为云端私有上传 | 手动拖图进对话，易爆 Token | 短期票据网页/ZIP 直传（`upload://`），零 Base64 Token 膨胀 |
+| **隐私与数据主权** | 强绑定厂商云端与订阅 | 云端托管或需自建同步 | 100% 本地/自托管，SQLite + 媒体目录归你所有，无埋点 |
+| **导出与二次排版** | 受限于固定 PDF 模板 | 格式各异，Word 公式易崩坏 | AI 客户端按需拉取并净化下划线/公式后输出 Markdown / Word / PDF |
+
+> 注：开源版刻意保持轻量化，移除了服务端 `pandoc` 依赖。需要打印讲义时，推荐使用 MCP 让 AI 客户端读取题目并按 [exam-docx-export](.agents/skills/exam-docx-export/SKILL.md) 规范直接排版输出。
+
+---
+
+## 1 分钟快速启动
+
+### 方式一：Docker Compose（推荐）
+
+```bash
+# 1. 复制环境变量模板
+cp .env.example .env
+
+# 2. 生成随机 DJANGO_SECRET_KEY 并替换 .env 中的占位值
+python3 -c "import secrets; print(secrets.token_urlsafe(50))"
+# 请编辑 .env，将上述输出填入 DJANGO_SECRET_KEY=...
+
+# 3. 构建并启动前后端与 MCP 服务
+docker compose up -d --build
+
+# 4. 初始化唯一所有者账号（也可直接打开 http://localhost:8080/login 通过 Web 向导完成）
+docker compose exec backend python manage.py init_single_user \
+  --username owner \
+  --password 'YourStrongPassword123!'
+
+# 5. 一键导入 100% 原创脱敏示例数据（1 个科目、3 章 5 考点、5 道自编题、2 条错题、1 条导图）
+docker compose exec backend python manage.py seed_demo
+```
+
+默认访问地址（可在 `.env` 中通过 `FRONTEND_PORT`、`BACKEND_PORT`、`MCP_PORT` 调整）：
+
+| 服务 | 默认地址 | 说明 |
+| :--- | :--- | :--- |
+| **Web 前端** | `http://localhost:8080` | Vue 3 工作台（首次 0 用户自动跳转初始化向导） |
+| **Django Admin** | `http://localhost:8080/admin/` | 后台管理（同源反代，静态与媒体由 Nginx 直出） |
+| **MCP 端点** | `http://127.0.0.1:48084/mcp` | Streamable HTTP 正式入口（兼容 `/sse`） |
+
+> 大陆网络环境如需加速镜像构建，可在 `.env` 中填写可选参数：`APT_MIRROR`、`PIP_INDEX_URL`、`NPM_REGISTRY`。
+
+### 方式二：本地开发（非 Docker）
+
+```bash
+# 1. 准备后端虚拟环境与依赖
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# 2. 复制配置并将 DJANGO_DEBUG 设为 true（或自行生成 DJANGO_SECRET_KEY）
+cp .env.example .env
+
+# 3. 迁移数据库、初始化唯一账号并导入原创示例数据
+python manage.py migrate
+python manage.py init_single_user --username owner --password 'YourStrongPassword123!'
+python manage.py seed_demo
+
+# 4. 安装前端依赖
+cd frontend && npm ci && cd ..
+
+# 5. 一键启动 Django (8000) + Vite (5173) + MCP (48084)
+./dev.sh start
+```
+
+> 如需清空并重新生成示例数据，可执行：`python manage.py seed_demo --reset`。
+
+---
+
+## 界面预览
+
+> 以下所有截图均基于 `python manage.py seed_demo` 生成的 100% 原创脱敏示例数据截取，不含任何真实真题、教辅内容或个人隐私信息。
+
+### 交互式思维导图与公式联动（`/mindmap`）
+
+![交互式思维导图](docs/screenshots/mindmap.png)
+
+### MCP 智能体协作工作流（Streamable HTTP `/mcp`）
+
+![MCP AI 协作](docs/screenshots/mcp-workflow.png)
+
+### 仪表盘总览（`/`）
+
+![仪表盘总览](docs/screenshots/dashboard.png)
+
+### 错题复盘工坊（`/mistakes`）
+
+![错题复盘工坊](docs/screenshots/mistakes.png)
+
+### 题库浏览与离线 KaTeX 渲染（`/questions`）
+
+![题库浏览](docs/screenshots/questions.png)
+
+---
+
+## MCP 接入说明
+
+完整的架构与工具说明见 [mcp_server/README.md](mcp_server/README.md)，通用示例 Skill 见 [.agents/skills/README.md](.agents/skills/README.md)。
+
+### 1. Cursor（推荐，使用 `Authorization` 请求头）
+
+```json
+{
+  "mcpServers": {
+    "knowledge_db": {
+      "url": "http://127.0.0.1:48084/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:MCP_AUTH_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+### 2. Claude Code
+
+```bash
+claude mcp add --transport http knowledge_db \
+  "http://127.0.0.1:48084/mcp" \
+  --header "Authorization: Bearer ${MCP_AUTH_TOKEN}"
+```
+
+### 3. Gemini 网页端 / 无自定义请求头客户端
+
+内置 **OAuth 2.1 授权码 + PKCE** 支持：在 `.env` 配置 `MCP_PUBLIC_BASE_URL` 与 `MCP_HTTPS_HOSTS`，通过预设 `MCP_OAUTH_CLIENT_ID` / `MCP_OAUTH_CLIENT_SECRET` 或 `POST /oauth/register` 动态注册即可连接（详见 [mcp_server/README.md](mcp_server/README.md#gemini-网页端)）。
+
+### 4. 图片上传通道（全入口统一）
+
+- **首选（零 Token）**：调用 `django_create_upload_session` 生成 30 分钟短期上传页（支持拖拽多图与 `.zip` 切图包），再用 `django_inspect_upload_session` 获取 `upload://<ticket>/<file_id>`；
+- **CLI / IDE 直传**：携带 `Authorization: Bearer` 向 `POST /uploads` 发送 `multipart/form-data`；
+- **兜底**：单张小图支持 `data:image/png;base64,...` Data URI。
+
+---
+
+## 关键环境变量
+
+| 变量名 | 默认值 | 说明 |
+| :--- | :--- | :--- |
+| `DJANGO_SECRET_KEY` | 开发模式自动随机生成 | `DJANGO_DEBUG=false` 时必填 |
+| `DJANGO_DEBUG` | `false`（`.env.example`） | 生产环境务必保持 `false` |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,backend` | 逗号分隔主机名 |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | 本机 `8080`/`8000` 来源 | 逗号分隔可信来源 |
+| `SINGLE_USER_MODE` / `MAX_USERS` | `true` / `1` | 严格单用户模式开关与账号上限 |
+| `DEFAULT_OWNER_USERNAME` | 空 | 可选 CLI/兜底归属用户名 |
+| `INIT_ADMIN_USERNAME` / `INIT_ADMIN_PASSWORD` | 空 | 首次启动自动建号（幂等） |
+| `FRONTEND_PORT` / `BACKEND_PORT` / `MCP_PORT` | `8080` / `8000` / `48084` | 宿主机端口映射 |
+| `MCP_STATIC_ADMIN_TOKEN` | 空 | 可选长期 MCP Bearer Token（建号后自动惰性激活） |
+| `MCP_PUBLIC_BASE_URL` / `MCP_HTTPS_HOSTS` | 空 | 反代公网 MCP 基地址与 HTTPS 主机名列表 |
+
+---
+
+## 常用检查与测试
+
+```bash
+# 后端：系统检查、迁移漂移检查与单元测试
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py test --noinput
+
+# 示例数据初始化（幂等 / 重置）
+python manage.py seed_demo
+python manage.py seed_demo --reset
+
+# 前端：单元测试、样式守卫与类型检查构建
+cd frontend
+npm test
+npm run check:style
+npm run build
+cd ..
+
+# Docker Compose 配置校验
+docker compose config --quiet
+```
+
+---
+
+## 目录结构
+
+```text
+apps/
+  common/       # 认证、单用户模式服务、回收站、seed_demo 示例命令与通用基类
+  curriculum/   # 科目、章节、考点、学科题型配置与思维导图
+  questions/    # 真题、试卷类别与卷次
+  mistakes/     # 错题记录与自定义私有错题本
+  sparks/       # 学科笔记与灵感
+  study_logs/   # 学习日记、番茄钟与倒计时配置
+docs/
+  screenshots/  # README 截图占位区与规范
+exams/          # 向后兼容路由、服务层与管理命令
+frontend/       # Vue 3 + TypeScript + TailwindCSS 前端
+knowledge_db/   # Django 项目配置（环境变量驱动）
+mcp_server/     # 独立 MCP 服务端（Streamable HTTP / SSE / OAuth / 上传票据）
+static/         # Django Admin 定制资源与本地化 MathJax
+tests/          # 集成、MCP、隔离性与 seed_demo 回归测试
+.agents/skills/ # 通用、无私有 Token 的 AI Skill 示例与说明
+```
+
+---
+
+## 隐私与版权声明
+
+1. **隐私与数据主权**：本项目为纯自托管软件，不包含任何遥测统计、广告埋点或第三方云端同步逻辑。你的题库、错题图片、学习日记与 MCP 认证状态全部存储于你自行管理的本地/私有服务器目录中。
+2. **不含真实真题与教辅内容**：本开源仓库**不包含**任何真实考试真题、商业教辅题库、原卷扫描件或受版权保护的教材内容。`seed_demo` 命令仅生成完全原创、脱敏的数学/工科示例题与导图。
+3. **用户内容合规提示**：请仅录入你拥有合法使用权或用于个人学习合理使用范围的资料，切勿将受版权保护的试卷或出版物公开发布或用于商业分发，并遵守所在地法律法规及原出版方版权声明。
+
+---
+
+## 参与贡献、安全与许可证
+
+- 贡献流程与版权/隐私红线请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- 漏洞上报与自托管加固清单请阅读 [SECURITY.md](SECURITY.md)。
+- 本项目基于 [GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE) 开源发布。若你修改本项目并向公众提供网络服务，请依据 AGPL-3.0 第 13 条向用户提供对应的修改后源代码。

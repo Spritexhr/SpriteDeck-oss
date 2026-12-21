@@ -1,0 +1,38 @@
+# Git & IDE
+.git
+.gitignore
+.idea
+.vscode
+.DS_Store
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv
+env/
+venv/
+*.bak*
+*.sqlite3*
+*.zip
+
+# Process, logs, data and user uploads
+logs/
+data/
+media/
+works/
+.pids/
+*.pid
+data_extract/
+
+# Frontend local build artifacts
+frontend/node_modules
+frontend/dist
+frontend/.vite

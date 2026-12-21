@@ -1,0 +1,108 @@
+services:
+  # --------------------------------------------------------------------------
+  # 1. 后端服务 (Django 5.x + Gunicorn)
+  # --------------------------------------------------------------------------
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+      args:
+        APT_MIRROR: ${APT_MIRROR:-}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
+    container_name: knowledge_db_backend
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./data:/app/data
+      - ./media:/app/media
+      - ./logs:/app/logs
+      - staticfiles_data:/app/staticfiles
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - DJANGO_SETTINGS_MODULE=knowledge_db.settings
+      - DJANGO_DEBUG=${DJANGO_DEBUG:-false}
+      - DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY:-}
+      - DJANGO_ALLOWED_HOSTS=${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
+      - DJANGO_CSRF_TRUSTED_ORIGINS=${DJANGO_CSRF_TRUSTED_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080,http://localhost:8000,http://127.0.0.1:8000}
+      - SINGLE_USER_MODE=${SINGLE_USER_MODE:-true}
+      - MAX_USERS=${MAX_USERS:-1}
+      - DEFAULT_OWNER_USERNAME=${DEFAULT_OWNER_USERNAME:-}
+      - INIT_ADMIN_USERNAME=${INIT_ADMIN_USERNAME:-}
+      - INIT_ADMIN_PASSWORD=${INIT_ADMIN_PASSWORD:-}
+      - INIT_ADMIN_EMAIL=${INIT_ADMIN_EMAIL:-}
+    command: ["gunicorn", "knowledge_db.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "1", "--threads", "8", "--worker-class", "gthread", "--worker-tmp-dir", "/dev/shm", "--max-requests", "2000", "--max-requests-jitter", "200", "--timeout", "120", "--keep-alive", "5"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://127.0.0.1:8000/api/v1/health/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # --------------------------------------------------------------------------
+  # 2. 智能体 MCP 服务 (Streamable HTTP /mcp，兼容 /sse，容器内监听 8001)
+  # --------------------------------------------------------------------------
+  mcp:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+      args:
+        APT_MIRROR: ${APT_MIRROR:-}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
+    container_name: knowledge_db_mcp
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    entrypoint: ["python", "mcp_server/run.py", "--transport", "http", "--host", "0.0.0.0", "--port", "8001"]
+    volumes:
+      - ./data:/app/data
+      - ./media:/app/media
+      - ./logs:/app/logs
+    ports:
+      - "${MCP_PORT:-48084}:8001"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - DJANGO_SETTINGS_MODULE=knowledge_db.settings
+      - DJANGO_DEBUG=${DJANGO_DEBUG:-false}
+      - DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY:-}
+      - SINGLE_USER_MODE=${SINGLE_USER_MODE:-true}
+      - MAX_USERS=${MAX_USERS:-1}
+      - DEFAULT_OWNER_USERNAME=${DEFAULT_OWNER_USERNAME:-}
+      - MCP_STATIC_ADMIN_TOKEN=${MCP_STATIC_ADMIN_TOKEN:-}
+      - MCP_AUTH_FILE=/app/logs/mcp_auth_state.json
+      - MCP_PUBLIC_BASE_URL=${MCP_PUBLIC_BASE_URL:-}
+      - MCP_HTTPS_HOSTS=${MCP_HTTPS_HOSTS:-}
+      - MCP_OAUTH_CLIENT_ID=${MCP_OAUTH_CLIENT_ID:-}
+      - MCP_OAUTH_CLIENT_SECRET=${MCP_OAUTH_CLIENT_SECRET:-}
+      - MCP_OAUTH_ALLOWED_REDIRECTS=${MCP_OAUTH_ALLOWED_REDIRECTS:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # --------------------------------------------------------------------------
+  # 3. 前端服务 (Vue 3 + TailwindCSS + Nginx 静态与反代)
+  # --------------------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-}
+        VITE_ADMIN_BASE_URL: ${VITE_ADMIN_BASE_URL:-}
+    container_name: knowledge_db_frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    volumes:
+      - staticfiles_data:/srv/static:ro
+      - ./media:/srv/media:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  staticfiles_data:

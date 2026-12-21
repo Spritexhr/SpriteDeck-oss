@@ -1,0 +1,87 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+*.manifest
+*.spec
+
+# IDE files
+.vscode/
+.idea/
+.cursor/
+*.swp
+*.swo
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+.venv/
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Node / npm / Frontend
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.npm/
+dist/
+dist-ssr/
+.vite/
+
+# Logs, runtime PIDs and collected static files
+logs/
+.pids/
+*.pid
+*.log
+staticfiles/
+
+# Local databases, media uploads, exports and personal workspace files
+data/
+media/
+works/
+data_extract/
+*.sqlite3*
+*.bak*
+*.bak
+backups/
+
+# Archives
+*.zip
+*.tar.gz
+*.rar
+
+# macOS & Temporary
+.DS_Store
+*/.DS_Store
+instances/

@@ -1,0 +1,448 @@
+/* KaTeX 公式样式（从本地 node_modules 引入，不依赖外部 CDN）*/
+@import 'katex/dist/katex.min.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Apple 系统层级调色基准 - 提高文字对比度与清晰度 */
+    --apple-bg: #F5F5F7;
+    --apple-surface: rgba(255, 255, 255, 0.85);
+    --apple-nav: rgba(245, 245, 247, 0.82);
+    --apple-border: rgba(0, 0, 0, 0.08);
+    --apple-border-strong: rgba(0, 0, 0, 0.15);
+    --apple-text-primary: #1A1A1C;
+    --apple-text-secondary: #5A5A5F;
+    --apple-text-tertiary: #75757A;
+  }
+
+  html {
+    /* 采用系统原生 16px 基准 (1rem = 16px)，与系统显示字体大小完全一致 */
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--apple-bg);
+    color: var(--apple-text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, "Helvetica Neue", "WenQuanYi Micro Hei", system-ui, sans-serif;
+    font-size: 0.9375rem; /* 15px 舒适正文字号 */
+    font-weight: 450; /* 适度增加基准字重，彻底告别偏细发虚感 */
+    line-height: 1.55;
+    text-rendering: optimizeLegibility;
+    letter-spacing: -0.008em;
+    selection-background-color: rgba(0, 113, 227, 0.2);
+    selection-color: #0071e3;
+  }
+
+  /* Apple Typography Optical Sizing & Tracking */
+  h1, .display-1 {
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    font-weight: 700;
+  }
+
+  h2, .display-2 {
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+    font-weight: 650;
+  }
+
+  h3, .title-3 {
+    letter-spacing: -0.012em;
+    line-height: 1.32;
+    font-weight: 600;
+  }
+
+  /* 次级与微小文字清晰度优化 */
+  .text-xs {
+    font-size: 0.775rem; /* 约 12.4px */
+    letter-spacing: 0.005em;
+  }
+
+  .text-sm {
+    font-size: 0.875rem; /* 14px */
+  }
+
+  .text-base {
+    font-size: 1rem; /* 16px */
+  }
+}
+
+@layer utilities {
+  /* ==========================================================================
+     Apple 毛玻璃与材质系统 (Materials & Translucency - WWDC 2018 §12)
+     ========================================================================== */
+  
+  /* 浮动导航栏/工具栏材质：半透明毛玻璃 + 微量饱和度提升 + 底部微弱接缝线 */
+  .glass-nav {
+    background: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+  }
+
+  /* 侧边栏结构材质：更具深度的亚克力质感 */
+  .glass-sidebar {
+    background: rgba(246, 246, 248, 0.88);
+    backdrop-filter: blur(24px) saturate(190%);
+    -webkit-backdrop-filter: blur(24px) saturate(190%);
+    border-right: 1px solid rgba(0, 0, 0, 0.07);
+  }
+
+  /* 浮动卡片材质：光线捕获微光顶边 + 细腻环境漫反射阴影 */
+  .glass-card {
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.04), 0 1px 3px -1px rgba(0, 0, 0, 0.02);
+  }
+
+  /* Spotlight / Modal 材质：纯正 iOS/macOS 弹出表面 */
+  .glass-modal {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(28px) saturate(200%);
+    -webkit-backdrop-filter: blur(28px) saturate(200%);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.22), 0 8px 24px -4px rgba(0, 0, 0, 0.09);
+  }
+
+  /* 胶囊与标签材质 (Pill / Capsule) */
+  .glass-pill {
+    background: rgba(255, 255, 255, 0.75);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(0, 0, 0, 0.08);
+  }
+
+  /* ==========================================================================
+     Apple 物理按压反馈与弹簧缓动 (Physical Feedback & Springs §1, §4)
+     ========================================================================== */
+
+  /* 瞬时触感响应：在 pointer-down / :active 时立即发生，消灭 300ms 延迟 */
+  .spring-press {
+    transition: transform 0.12s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.12s ease;
+    will-change: transform;
+  }
+  .spring-press:active {
+    transform: scale(0.965);
+    opacity: 0.88;
+  }
+
+  /* 苹果标准按钮：带物理按压与悬停反馈 */
+  .apple-btn {
+    transition: transform 0.14s cubic-bezier(0.25, 1, 0.5, 1), background-color 0.15s ease, box-shadow 0.15s ease;
+    will-change: transform;
+  }
+  .apple-btn:active {
+    transform: scale(0.96);
+  }
+
+  /* 卡片悬停弹簧微浮起与阴影扩展 (Damping 1.0, Response 0.3s) */
+  .spring-hover {
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+    will-change: transform, box-shadow;
+  }
+  .spring-hover:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px -4px rgba(0, 0, 0, 0.07), 0 4px 10px -2px rgba(0, 0, 0, 0.03);
+  }
+  .spring-hover:active {
+    transform: translateY(0px) scale(0.99);
+    transition-duration: 0.1s;
+  }
+
+  /* iOS 分段控制器滑块高光 (Segmented Control Pill) */
+  .segmented-pill-active {
+    background: #FFFFFF;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.09), 0 1px 1px rgba(0, 0, 0, 0.04);
+    font-weight: 600;
+  }
+
+  /* ==========================================================================
+     Apple 统一输入与表单控件体系 (Unified Form & Control System)
+     ========================================================================== */
+
+  /* 统一标准输入框 */
+  .apple-input {
+    height: 2.25rem; /* 36px */
+    border-radius: 0.75rem; /* 12px */
+    background: rgba(0, 0, 0, 0.03);
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    color: #1A1A1C;
+    font-size: 0.875rem;
+    padding-left: 0.875rem;
+    padding-right: 0.875rem;
+    transition: all 0.15s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  .apple-input:hover {
+    background: rgba(0, 0, 0, 0.05);
+  }
+  .apple-input:focus {
+    outline: none;
+    background: #FFFFFF;
+    border-color: rgba(0, 113, 227, 0.5);
+    box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.15);
+  }
+  .apple-input::placeholder {
+    color: #75757A;
+    font-size: 0.8125rem;
+  }
+
+  /* 搜索框图标缩进修饰类 */
+  .apple-input-search {
+    padding-left: 2.25rem !important;
+    padding-right: 2rem !important;
+  }
+
+  /* 统一标准下拉选择框 */
+  .apple-select {
+    height: 2.25rem; /* 36px - 与 apple-input / apple-btn 保持像素级绝对高度对齐 */
+    padding-left: 0.75rem;
+    padding-right: 1.5rem;
+    border-radius: 0.75rem;
+    background-color: #FFFFFF;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    color: #28282B;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    transition: all 0.15s ease;
+  }
+  .apple-select:focus {
+    outline: none;
+    border-color: #0071e3;
+    box-shadow: 0 0 0 2px rgba(0, 113, 227, 0.15);
+  }
+
+  /* 统一分段控制器容器 */
+  .apple-segmented-container {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: 1rem;
+    background: rgba(0, 0, 0, 0.05);
+    border: 1px solid rgba(0, 0, 0, 0.04);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    user-select: none;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.03);
+  }
+
+  /* 补齐缺失的分段按钮基础样式与 Apple 交互 */
+  .apple-segmented-btn {
+    padding: 0.375rem 0.875rem;
+    border-radius: 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: #6e6e73;
+    transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+  .apple-segmented-btn:hover {
+    color: #1d1d1f;
+  }
+  .apple-segmented-btn:active {
+    transform: scale(0.97);
+  }
+
+  /* 补齐激活态：白玉浮雕微投影 */
+  .apple-segmented-btn-active,
+  .apple-segmented-btn.apple-segmented-btn-active {
+    background: #ffffff !important;
+    color: #1d1d1f !important;
+    font-weight: 600 !important;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+  }
+
+  /* 分段按钮内计数徽标 */
+  .apple-segmented-badge {
+    font-size: 0.6875rem;
+    padding: 0.125rem 0.375rem;
+    border-radius: 9999px;
+    background: rgba(0, 0, 0, 0.06);
+    color: #75757a;
+    font-weight: 600;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .apple-segmented-btn-active .apple-segmented-badge {
+    background: rgba(0, 113, 227, 0.12);
+    color: #0071e3;
+  }
+
+  /* 统一主行动按钮 (Primary Action Button) */
+  .apple-btn-primary {
+    height: 2.25rem;
+    padding-left: 1rem;
+    padding-right: 1rem;
+    border-radius: 0.75rem;
+    background-color: #0071e3;
+    color: #FFFFFF;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.02);
+    transition: transform 0.14s cubic-bezier(0.25, 1, 0.5, 1), background-color 0.15s ease, box-shadow 0.15s ease;
+    will-change: transform;
+    cursor: pointer;
+  }
+  .apple-btn-primary:hover {
+    background-color: #0077ed;
+  }
+  .apple-btn-primary:active {
+    transform: scale(0.96);
+  }
+  .apple-btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  /* 统一次级行动按钮 (Secondary Button) */
+  .apple-btn-secondary {
+    height: 2.25rem;
+    padding-left: 0.875rem;
+    padding-right: 0.875rem;
+    border-radius: 0.75rem;
+    background-color: rgba(255, 255, 255, 0.8);
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    color: #3D3D40;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    transition: transform 0.14s cubic-bezier(0.25, 1, 0.5, 1), background-color 0.15s ease, border-color 0.15s ease;
+    will-change: transform;
+    cursor: pointer;
+  }
+  .apple-btn-secondary:hover {
+    background-color: #FFFFFF;
+    color: #1A1A1C;
+    border-color: rgba(0, 0, 0, 0.15);
+  }
+  .apple-btn-secondary:active {
+    transform: scale(0.96);
+  }
+
+  /* 统一小胶囊按钮 (Card pill actions) */
+  .apple-pill-btn {
+    padding: 0.375rem 0.875rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    transition: transform 0.12s cubic-bezier(0.25, 1, 0.5, 1), background-color 0.15s ease, color 0.15s ease;
+    will-change: transform;
+    cursor: pointer;
+  }
+  .apple-pill-btn:active {
+    transform: scale(0.95);
+  }
+
+  /* 统一紧凑按钮修饰类 */
+  .apple-btn-sm {
+    height: 1.875rem !important; /* 30px */
+    padding-left: 0.625rem !important;
+    padding-right: 0.625rem !important;
+    font-size: 0.75rem !important;
+    border-radius: 0.625rem !important;
+  }
+}
+
+/* ==========================================================================
+   KaTeX 公式显示与饱满度优化 (提高线宽、分式线清晰度与基线协调度)
+   ========================================================================== */
+.katex-display {
+  margin: 0.55em 0 !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 2px;
+}
+
+.katex {
+  font-size: 1.07em !important;
+  line-height: 1.25;
+  text-rendering: auto;
+}
+
+.katex .frac-line {
+  min-height: 0.04em;
+}
+
+.katex-error-pill {
+  background: #fff1f2;
+  color: #be123c;
+  border: 1px solid #fecdd3;
+  padding: 0.08rem 0.35rem;
+  border-radius: 0.35rem;
+  font-size: 0.85em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* ==========================================================================
+   Apple 极简滚动条 (Minimalist Scrollbar)
+   ========================================================================== */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.16);
+  border-radius: 9999px;
+  transition: background 0.2s ease;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.32);
+}
+
+/* ==========================================================================
+   Reduced Motion & Accessibility (WWDC 2018 §14)
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .spring-press:active,
+  .apple-btn:active,
+  .spring-hover:hover {
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-nav,
+  .glass-sidebar,
+  .glass-card,
+  .glass-modal,
+  .glass-pill {
+    background: #FFFFFF !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
