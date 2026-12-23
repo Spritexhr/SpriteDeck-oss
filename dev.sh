@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # ==============================================================================
-# knowledge_db 前后端一体化服务管理脚本 (Server Manager)
+# 轻灵题库 SpriteDeck 前后端一体化服务管理脚本 (Server Manager)
 # 支持: start (后台启动), stop (停止), restart (重启), status (状态), logs (日志), dev (前台调试)
 # ==============================================================================
 
@@ -249,7 +249,7 @@ stop_all() {
 
 # ================= 状态查看 =================
 status_all() {
-    echo -e "\n${BOLD}============== 🚀 服务运行状态 (knowledge_db) ==============${NC}"
+    echo -e "\n${BOLD}============== 🚀 服务运行状态 (轻灵题库 SpriteDeck) ==============${NC}"
     
     # 后端状态
     local b_pid=""
@@ -357,7 +357,7 @@ run_dev_foreground() {
 
 # ================= 打印帮助 =================
 show_help() {
-    echo -e "${BOLD}knowledge_db 一体化服务器管理指令:${NC}"
+    echo -e "${BOLD}轻灵题库 SpriteDeck 一体化服务器管理指令:${NC}"
     echo -e "  ${CYAN}./dev.sh start${NC}            - 后台启动前后端及 MCP 服务 (默认)"
     echo -e "  ${CYAN}./dev.sh stop${NC}             - 停止全部服务并释放端口 (8000, 5173, 48084)"
     echo -e "  ${CYAN}./dev.sh restart${NC}          - 重启全部服务"

@@ -274,7 +274,7 @@ class GeminiOAuthTests(TransactionTestCase):
             ).encode(),
         )
         self.assertEqual(status, 200)
-        self.assertIn("授权访问考研题库", page.decode())
+        self.assertIn("授权访问 轻灵题库 SpriteDeck", page.decode())
 
     def test_login_survives_two_cookieless_requests(self):
         client = self._register()
@@ -459,7 +459,7 @@ class GeminiOAuthTests(TransactionTestCase):
             ).encode(),
         )
         self.assertEqual(status, 200)
-        self.assertIn("授权访问考研题库", page.decode())
+        self.assertIn("授权访问 轻灵题库 SpriteDeck", page.decode())
         stored = open(self.oauth_file, encoding="utf-8").read()
         self.assertNotIn("env-client-secret-for-test", stored)
 

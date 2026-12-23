@@ -5,40 +5,18 @@
     <div class="absolute -left-20 -bottom-20 w-72 h-72 bg-gradient-to-tr from-purple-400/10 via-pink-400/8 to-blue-400/10 rounded-full blur-3xl pointer-events-none"></div>
 
     <div class="relative p-5 sm:p-6 lg:p-7 space-y-6 z-10">
-      <!-- 顶部 Header: 考试信息、状态微章与全景周历入口 -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-black/[0.05] pb-4">
-        <div class="space-y-1">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold tracking-wide uppercase bg-blue-500/10 text-apple-blue border border-blue-500/20">
-              <span class="w-1.5 h-1.5 rounded-full bg-apple-blue animate-ping"></span>
-              {{ countdown.title }}
-            </span>
-            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 border border-amber-500/20">
-              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              初试 {{ countdown.exam_date_start.slice(5) }} ~ {{ countdown.exam_date_end.slice(5) }}
-            </span>
-            <span v-if="countdown.target_score" class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-emerald-500/10 text-emerald-700 border border-emerald-500/20">
-              🎯 {{ countdown.target_score }}
-            </span>
-          </div>
-          <p v-if="countdown.slogan" class="text-xs sm:text-sm text-apple-gray-500 font-medium italic pt-0.5">
-            “{{ countdown.slogan }}”
-          </p>
-        </div>
-
-        <!-- 查看 14 周全景备考周历按钮 -->
-        <button
-          @click="showRoadmapModal = true"
-          class="apple-btn-secondary apple-btn-sm inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0"
-        >
-          <svg class="w-3.5 h-3.5 text-apple-blue" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+      <!-- 顶部 Header: 考试信息与初试日期 -->
+      <div class="flex flex-wrap items-center gap-2 border-b border-black/[0.05] pb-4">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold tracking-wide uppercase bg-blue-500/10 text-apple-blue border border-blue-500/20">
+          <span class="w-1.5 h-1.5 rounded-full bg-apple-blue animate-ping"></span>
+          {{ countdown.title }}
+        </span>
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 border border-amber-500/20">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
           </svg>
-          <span>查看 14 周全景路线图</span>
-          <span class="text-apple-gray-400">→</span>
-        </button>
+          初试 {{ countdown.exam_date_start.slice(5) }} ~ {{ countdown.exam_date_end.slice(5) }}
+        </span>
       </div>
 
       <!-- 核心数字区：剩余天数 & 当前周数突出展示 -->
@@ -200,137 +178,16 @@
         </div>
       </div>
     </div>
-
-    <!-- 14 周全景备考周历路线图模态窗 (Modal) -->
-    <transition name="spotlight">
-      <div 
-        v-if="showRoadmapModal" 
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-md"
-        @click.self="showRoadmapModal = false"
-      >
-        <div class="w-full max-w-2xl max-h-[85vh] rounded-3xl bg-white/95 backdrop-blur-2xl border border-white/80 shadow-apple-modal overflow-hidden flex flex-col">
-          <!-- 模态框头 -->
-          <div class="p-5 border-b border-black/[0.06] flex items-center justify-between bg-white/80 shrink-0">
-            <div>
-              <h3 class="text-base sm:text-lg font-bold text-apple-gray-900 tracking-tight flex items-center gap-2">
-                <span>🗓️ 考研 14 周全景周历对照表</span>
-                <span class="text-xs px-2 py-0.5 rounded-full bg-blue-500/10 text-apple-blue font-mono font-bold">
-                  {{ countdown.first_week_start.slice(5) }} ~ {{ countdown.exam_date_end.slice(5) }}
-                </span>
-              </h3>
-              <p class="text-xs text-apple-gray-500 pt-0.5">
-                以 9 月 14 日为第 1 周起点，至 12 月 19-20 日初试共 14 周周度规划路线
-              </p>
-            </div>
-            <button 
-              @click="showRoadmapModal = false"
-              class="w-8 h-8 rounded-full bg-black/[0.05] hover:bg-black/[0.1] text-apple-gray-600 flex items-center justify-center spring-press transition-all"
-            >
-              ✕
-            </button>
-          </div>
-
-          <!-- 模态框列表内容 -->
-          <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-2.5">
-            <div 
-              v-for="item in countdown.weeks_roadmap" 
-              :key="item.week"
-              @click="goToWeekMistakes(item.week)"
-              :title="`点击前往第 ${item.week} 周错题复盘练习`"
-              class="p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 cursor-pointer hover:border-apple-blue/40 hover:shadow-apple-sm spring-press"
-              :class="[
-                item.is_current
-                  ? 'bg-blue-500/10 border-blue-500/30 shadow-apple-sm'
-                  : item.is_past
-                    ? 'bg-black/[0.02] border-black/[0.04]'
-                    : 'bg-white/80 border-black/[0.05]'
-              ]"
-            >
-              <div class="flex items-center gap-3 min-w-0">
-                <div 
-                  class="w-10 h-10 rounded-xl flex flex-col items-center justify-center font-mono font-bold text-xs shrink-0"
-                  :class="[
-                    item.is_current 
-                      ? 'bg-apple-blue text-white shadow-xs' 
-                      : item.is_past 
-                        ? 'bg-black/[0.06] text-apple-gray-500' 
-                        : 'bg-amber-500/10 text-amber-700'
-                  ]"
-                >
-                  <span class="text-[9px] uppercase leading-none opacity-80">WK</span>
-                  <span class="text-sm leading-none">{{ item.week }}</span>
-                </div>
-                <div class="space-y-0.5 truncate">
-                  <div class="font-bold text-sm text-apple-gray-900 truncate flex items-center gap-2">
-                    <span>{{ item.label }}</span>
-                    <span v-if="item.is_current" class="text-[10px] px-2 py-0.5 rounded-full bg-blue-600 text-white font-bold">
-                      当前所属周
-                    </span>
-                    <span v-else-if="item.week === 14" class="text-[10px] px-2 py-0.5 rounded-full bg-red-500/15 text-red-700 font-bold">
-                      考研初试
-                    </span>
-                  </div>
-                  <div class="text-xs text-apple-gray-500 font-mono">
-                    {{ item.range_display }} ({{ item.start_date }} 至 {{ item.end_date }})
-                  </div>
-                </div>
-              </div>
-
-              <div class="shrink-0 text-right">
-                <span 
-                  v-if="item.is_current"
-                  class="text-xs font-bold text-apple-blue"
-                >
-                  攻坚进行中 →
-                </span>
-                <span 
-                  v-else-if="item.is_past"
-                  class="text-xs text-apple-gray-400"
-                >
-                  已结转 ✓
-                </span>
-                <span 
-                  v-else
-                  class="text-xs text-apple-gray-500"
-                >
-                  未开启
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 模态框底 -->
-          <div class="p-4 bg-black/[0.02] border-t border-black/[0.06] flex items-center justify-between text-xs text-apple-gray-500">
-            <span>💡 建议以每周为单位总结错题、复盘薄弱章节并打卡学习日记</span>
-            <button 
-              @click="showRoadmapModal = false"
-              class="apple-btn-primary apple-btn-sm"
-            >
-              我知道了
-            </button>
-          </div>
-        </div>
-      </div>
-    </transition>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
 import type { ExamCountdownData } from '@/types'
 
 const props = defineProps<{
   countdown: ExamCountdownData
 }>()
-
-const router = useRouter()
-const showRoadmapModal = ref(false)
-
-function goToWeekMistakes(week: number) {
-  showRoadmapModal.value = false
-  router.push({ path: '/mistakes', query: { week: String(week), tab: 'all' } })
-}
 
 // 实时秒级倒计时刻度 (时分秒)
 const timeHours = ref(0)

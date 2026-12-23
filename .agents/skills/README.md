@@ -1,4 +1,4 @@
-# AI Skill 示例集（Knowledge DB MCP）
+# AI Skill 示例集（轻灵题库 SpriteDeck MCP）
 
 本目录提供一套通用、学科无关、**不含任何私有 Token、真实真题或商业教辅信息**的 AI Skill 示例，供 Cursor、Claude Code、Antigravity 等支持 MCP 的客户端复用。
 

@@ -16,9 +16,9 @@
             </svg>
           </div>
           <div>
-            <h1 class="text-2xl font-bold tracking-tight text-apple-gray-900">Knowledge DB</h1>
+            <h1 class="text-2xl font-bold tracking-tight text-apple-gray-900">轻灵题库 SpriteDeck</h1>
             <p class="text-xs sm:text-sm text-apple-gray-500 mt-1 font-medium">
-              {{ isSetupMode ? '首次启动初始化 · 创建唯一本地账号' : '个人智能题库与错题复盘知识库' }}
+              {{ isSetupMode ? edition.setupSubtitle : edition.loginSubtitle }}
             </p>
           </div>
         </div>
@@ -170,10 +170,10 @@
           </div>
         </form>
 
-        <!-- 单用户说明 -->
+        <!-- 账号模式说明 -->
         <div class="mt-4 text-center">
           <p class="text-xs text-apple-gray-400 font-medium">
-            {{ isSetupMode ? '也可通过环境变量 INIT_ADMIN_USERNAME / INIT_ADMIN_PASSWORD 或 CLI 命令初始化' : '单用户模式 · 已关闭公开注册，仅允许唯一账号登录' }}
+            {{ isSetupMode ? edition.setupAccountHint : edition.loginAccountHint }}
           </p>
         </div>
 
@@ -183,9 +183,9 @@
             <svg class="w-3.5 h-3.5 text-apple-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
             </svg>
-            单用户模式 · 个人本地数据存储
+            {{ edition.loginFooterSecurity }}
           </span>
-          <span class="font-mono">OSS</span>
+          <span class="font-mono">{{ edition.versionBadge }}</span>
         </div>
       </div>
     </div>
@@ -193,13 +193,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { getEditionCopy } from '@/config/edition'
 
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
+const edition = computed(() => getEditionCopy(authStore.isSingleUserMode))
 
 const username = ref('')
 const email = ref('')

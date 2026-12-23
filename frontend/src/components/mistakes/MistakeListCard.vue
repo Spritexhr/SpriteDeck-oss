@@ -70,15 +70,6 @@
           </svg>
           <span>{{ item.is_starred ? '已标星' : '标星' }}</span>
         </button>
-
-        <button
-          type="button"
-          @click="$emit('toggle-resolve', item)"
-          class="px-3 py-1 rounded-full text-xs font-semibold shadow-apple-sm transition-all spring-press"
-          :class="item.is_resolved ? 'bg-black/[0.06] text-apple-gray-700 hover:bg-black/[0.09]' : 'bg-apple-blue hover:bg-apple-blue-hover text-white'"
-        >
-          {{ item.is_resolved ? '已攻克' : '标记攻克' }}
-        </button>
       </div>
     </div>
 

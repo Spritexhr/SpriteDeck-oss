@@ -24,6 +24,10 @@ from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 
 from exams import views_api
 
+admin.site.site_header = "轻灵题库 SpriteDeck"
+admin.site.site_title = "轻灵题库 SpriteDeck 管理后台"
+admin.site.index_title = "轻灵题库 SpriteDeck 后台管理"
+
 urlpatterns = [
     # 根路径重定向到 admin 管理后台
     path('', RedirectView.as_view(url='/admin/', permanent=False), name='index_redirect'),

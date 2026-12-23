@@ -1,5 +1,5 @@
 /**
- * Knowledge DB Admin - 统一前端增强引擎 (custom_admin.js)
+ * 轻灵题库 SpriteDeck Admin - 统一前端增强引擎 (custom_admin.js)
  * 
  * 核心模块：
  * 1. MathJax 3 LaTeX 渲染引擎 (本地优先 + CDN 自动降级容灾，支持 $...$ 与 $$...$$)

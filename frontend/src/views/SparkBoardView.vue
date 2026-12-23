@@ -1,31 +1,7 @@
 <template>
-  <div class="max-w-7xl mx-auto space-y-6">
-    <!-- 顶部标题与新建操作栏 (Apple Unified Page Header) -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-bold text-apple-gray-900 tracking-tight font-display">
-          学科笔记库
-        </h1>
-        <p class="text-xs sm:text-sm text-apple-gray-500 mt-1">
-          随时记录考研解题奇招、避坑心法与深度顿悟，联动实战错题例证
-        </p>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <button
-          @click="startCreate"
-          class="apple-btn-primary self-start md:self-auto shrink-0"
-        >
-          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-          <span>记笔记</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- 顶部学科横向分类与搜索栏 (Apple 毛玻璃卡片) -->
-    <GlassCard padding="none" class="p-2 sm:p-2.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+  <div class="max-w-7xl mx-auto space-y-5">
+    <!-- 顶部学科横向分类、搜索与新建操作栏 -->
+    <GlassCard padding="none" class="p-2 sm:p-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
       <!-- 学科切换分段器 -->
       <div class="apple-segmented-container overflow-x-auto no-scrollbar select-none">
         <button
@@ -48,27 +24,38 @@
         </button>
       </div>
 
-      <!-- 搜索框 (Apple 胶囊输入) -->
-      <div class="relative w-full md:w-72 shrink-0 pr-1">
-        <input
-          v-model="filters.search"
-          @input="handleSearch"
-          type="text"
-          placeholder="搜索笔记标题、内容、公式..."
-          class="apple-input apple-input-search w-full"
-        />
-        <svg class="w-3.5 h-3.5 text-apple-gray-400 absolute left-3 top-2.5 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-        </svg>
-        <button
-          v-if="filters.search"
-          @click="clearSearch"
-          class="absolute right-2.5 top-2 text-apple-gray-400 hover:text-apple-gray-600 p-0.5 spring-press"
-          title="清空"
-        >
-          <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
-            <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+      <!-- 搜索框 + 记笔记按钮 -->
+      <div class="flex items-center gap-2 w-full md:w-auto shrink-0">
+        <div class="relative flex-1 md:w-64">
+          <input
+            v-model="filters.search"
+            @input="handleSearch"
+            type="text"
+            placeholder="搜索笔记标题、内容、公式..."
+            class="apple-input apple-input-search w-full"
+          />
+          <svg class="w-3.5 h-3.5 text-apple-gray-400 absolute left-3 top-2.5 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
+          <button
+            v-if="filters.search"
+            @click="clearSearch"
+            class="absolute right-2.5 top-2 text-apple-gray-400 hover:text-apple-gray-600 p-0.5 spring-press"
+            title="清空"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
+              <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+            </svg>
+          </button>
+        </div>
+        <button
+          @click="startCreate"
+          class="apple-btn-primary h-9 px-3.5 text-xs sm:text-sm shrink-0 whitespace-nowrap"
+        >
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>记笔记</span>
         </button>
       </div>
     </GlassCard>

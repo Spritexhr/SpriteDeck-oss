@@ -34,9 +34,9 @@ def register_schema_tools(server: MCPServer) -> None:
 
                 accessible_models = auth_manager.get_user_accessible_models(user, CORE_MODELS)
                 if not accessible_models:
-                    return f"【Django 知识库模型清单】当前用户 '{user.username}' 暂无任何核心模型的访问权限，请联系管理员分配角色。"
+                    return f"【轻灵题库 SpriteDeck 模型清单】当前用户 '{user.username}' 暂无任何核心模型的访问权限，请联系管理员分配角色。"
 
-                lines = [f"【Django 知识库核心业务模型清单 (用户: {user.username})】"]
+                lines = [f"【轻灵题库 SpriteDeck 核心业务模型清单 (用户: {user.username})】"]
                 for name, model in accessible_models.items():
                     try:
                         if not user.is_superuser:

@@ -249,15 +249,15 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 52428800  # 50MB
 # ==============================================================================
 JAZZMIN_SETTINGS = {
     # 站点标题（浏览器标签页展示）
-    "site_title": "题库与考点知识库管理系统",
+    "site_title": "轻灵题库 SpriteDeck 管理后台",
     # 登录页/顶部导航的大标题
-    "site_header": "知识库与错题管理系统",
+    "site_header": "轻灵题库 SpriteDeck",
     # 品牌名称（顶部左侧导航栏）
-    "site_brand": "Knowledge DB",
+    "site_brand": "SpriteDeck",
     # 登录界面的欢迎语
-    "welcome_sign": "欢迎进入考研/专业课题库与考点复盘系统",
+    "welcome_sign": "欢迎进入轻灵题库 SpriteDeck 管理后台",
     # 页面版权
-    "copyright": "Knowledge DB Admin",
+    "copyright": "轻灵题库 SpriteDeck",
     # 自定义样式增强
     "custom_css": "admin/css/custom_admin.css",
     # 自定义脚本（MathJax 3 LaTeX 实时渲染引擎 & 现代交互与防塌陷增强）
@@ -300,6 +300,7 @@ JAZZMIN_SETTINGS = {
         "mistakes.MistakeSource": "fas fa-folder-open",
         "study_logs": "fas fa-calendar-alt",
         "study_logs.StudyDailyLog": "fas fa-calendar-check",
+        "study_logs.PomodoroSubject": "fas fa-sliders-h",
         "study_logs.PomodoroSession": "fas fa-stopwatch",
         "study_logs.ExamCountdownConfig": "fas fa-hourglass-half",
         "sparks": "fas fa-book-open",

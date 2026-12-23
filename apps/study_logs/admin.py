@@ -5,8 +5,8 @@
 from django.contrib import admin
 from django.utils.html import format_html
 from apps.common.admin_utils import TenantIsolationAdminMixin
-from .models import StudyDailyLog, ExamCountdownConfig, PomodoroSession
-from .services import sync_auto_duration
+from .models import DEFAULT_POMODORO_SUBJECTS, StudyDailyLog, ExamCountdownConfig, PomodoroSession, PomodoroSubject
+from .services import ensure_user_pomodoro_subjects, resolve_subject_label, sync_auto_duration
 
 
 @admin.register(StudyDailyLog)
@@ -106,14 +106,128 @@ class StudyDailyLogAdmin(TenantIsolationAdminMixin, admin.ModelAdmin):
     subjects_display.short_description = "攻坚科目"
 
 
+POMODORO_COLOR_HEX = {
+    "blue": "#0071e3",
+    "orange": "#FF9500",
+    "purple": "#AF52DE",
+    "red": "#FF3B30",
+    "green": "#34C759",
+    "teal": "#5AC8FA",
+    "indigo": "#5856D6",
+    "pink": "#FF2D55",
+}
+
+
+@admin.register(PomodoroSubject)
+class PomodoroSubjectAdmin(TenantIsolationAdminMixin, admin.ModelAdmin):
+    allow_public_null = False
+    list_select_related = ["user", "linked_subject"]
+    list_display = [
+        "key_badge",
+        "name",
+        "short_label",
+        "color",
+        "order",
+        "is_active",
+        "linked_subject",
+    ]
+    list_display_links = ["key_badge"]
+    list_editable = ["name", "short_label", "color", "order", "is_active"]
+    list_filter = ["is_active", "color", "linked_subject"]
+    search_fields = ["name", "short_label", "key"]
+    ordering = ["order", "id"]
+    actions = ["restore_default_subjects"]
+
+    fieldsets = (
+        ("🍅 番茄钟科目信息（账户私有）", {
+            "fields": (
+                ("user", "is_active"),
+                ("name", "short_label"),
+                ("key", "order"),
+                ("color", "linked_subject"),
+            )
+        }),
+    )
+
+    def get_queryset(self, request):
+        if getattr(request, "user", None) and request.user.is_authenticated:
+            ensure_user_pomodoro_subjects(request.user)
+        return super().get_queryset(request)
+
+    def get_changeform_initial_data(self, request):
+        initial = super().get_changeform_initial_data(request)
+        if getattr(request, "user", None) and request.user.is_authenticated:
+            initial.setdefault("user", request.user.pk)
+        return initial
+
+    def get_form(self, request, obj=None, **kwargs):
+        form_class = super().get_form(request, obj=obj, **kwargs)
+        if not request.user.is_superuser:
+            current_user = request.user
+
+            class ScopedPomodoroSubjectForm(form_class):
+                def _post_clean(self):
+                    if not self.instance.user_id:
+                        self.instance.user = current_user
+                    super()._post_clean()
+
+            return ScopedPomodoroSubjectForm
+        return form_class
+
+    @admin.action(description="🔄 补齐默认四科（英语 / 政治 / 专业课1 / 专业课2）")
+    def restore_default_subjects(self, request, queryset):
+        created_count = 0
+        skipped_count = 0
+        for item in DEFAULT_POMODORO_SUBJECTS:
+            _, created = PomodoroSubject.objects.get_or_create(
+                user=request.user,
+                key=item["key"],
+                defaults={
+                    "name": item["name"],
+                    "short_label": item["short_label"],
+                    "color": item["color"],
+                    "order": item["order"],
+                    "is_active": True,
+                },
+            )
+            if created:
+                created_count += 1
+            else:
+                skipped_count += 1
+        self.message_user(
+            request,
+            f"已为 {request.user.username} 补齐 {created_count} 个默认科目（跳过已存在 {skipped_count} 个）。",
+        )
+
+    def key_badge(self, obj):
+        dot_color = POMODORO_COLOR_HEX.get(obj.color, "#0071e3")
+        return format_html(
+            '<span style="display:inline-flex; align-items:center; gap:6px;">'
+            '<span style="width:10px; height:10px; border-radius:999px; background:{}; display:inline-block;"></span>'
+            '<code>{}</code>'
+            '</span>',
+            dot_color,
+            obj.key,
+        )
+    key_badge.short_description = "科目标识"
+    key_badge.admin_order_field = "key"
+
+
 @admin.register(PomodoroSession)
 class PomodoroSessionAdmin(TenantIsolationAdminMixin, admin.ModelAdmin):
     list_select_related = ["user"]
-    list_display = ["date", "subject", "minutes", "ended_at"]
+    list_display = ["date", "subject_display", "minutes", "ended_at"]
     list_filter = ["date", "subject"]
+    search_fields = ["subject", "client_id"]
     date_hierarchy = "date"
     readonly_fields = ["client_id", "created_at"]
     list_per_page = 50
+
+    def subject_display(self, obj):
+        label = resolve_subject_label(obj.subject, user=obj.user_id)
+        return f"{label} ({obj.subject})"
+    subject_display.short_description = "专注科目"
+    subject_display.admin_order_field = "subject"
 
 
 from .models import ExamCountdownConfig

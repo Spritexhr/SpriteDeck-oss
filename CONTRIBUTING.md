@@ -1,6 +1,6 @@
 # 贡献指南 (Contributing Guide)
 
-感谢你关注并愿意参与 **Knowledge DB** 的开源共建！在提交 Issue 或 Pull Request 前，请先阅读以下规范。
+感谢你关注并愿意参与 **轻灵题库 SpriteDeck** 的开源共建！在提交 Issue 或 Pull Request 前，请先阅读以下规范。
 
 ## 版权与隐私红线（必须遵守）
 

@@ -1,5 +1,5 @@
 /**
- * Knowledge DB Admin - MathJax LaTeX 实时公式渲染引擎
+ * 轻灵题库 SpriteDeck Admin - MathJax LaTeX 实时公式渲染引擎
  * 自动识别后台页面中的行内公式 $...$ 与块级公式 9536...9536 并进行专业数学排版
  */
 window.MathJax = {

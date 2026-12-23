@@ -577,7 +577,7 @@ def _render_upload_page_html(session: UploadSession, nonce: str) -> str:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>知识库图片快速上传</title>
+  <title>轻灵题库 SpriteDeck · 图片快速上传</title>
   <style>
     :root {{
       --bg: #f8fafc; --card: #ffffff; --border: #e2e8f0; --text: #0f172a;
@@ -637,7 +637,7 @@ def _render_upload_page_html(session: UploadSession, nonce: str) -> str:
 <body>
   <div class="wrap">
     <div class="card">
-      <h1>知识库图片快速上传</h1>
+      <h1>轻灵题库 SpriteDeck · 图片快速上传</h1>
       <p class="meta">
         任务说明：{note_text}<br>
         有效期约 {remaining_min} 分钟 · 支持 PNG / JPG / WEBP / GIF / BMP 及 .zip 切图包（单图 ≤ {max_single_mb}MB，总计 ≤ {max_total_mb}MB / {MAX_FILES_PER_SESSION} 张）

@@ -2,10 +2,25 @@
 """
 当日学习内容汇报日记模型 (StudyDailyLog)
 """
+import uuid
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
+from django.utils.text import slugify
 from apps.curriculum.models import Subject
+
+DEFAULT_POMODORO_SUBJECTS = (
+    {"key": "english", "name": "英语", "short_label": "英语", "color": "purple", "order": 10},
+    {"key": "politics", "name": "政治", "short_label": "政治", "color": "red", "order": 20},
+    {"key": "major1", "name": "专业课1", "short_label": "专业课1", "color": "blue", "order": 30},
+    {"key": "major2", "name": "专业课2", "short_label": "专业课2", "color": "orange", "order": 40},
+)
+
+LEGACY_POMODORO_SUBJECTS = (
+    {"key": "math", "name": "数学", "short_label": "数学", "color": "blue", "order": 910},
+    {"key": "chem", "name": "化工原理", "short_label": "化工", "color": "orange", "order": 920},
+)
 
 
 class StudyDailyLog(models.Model):
@@ -133,15 +148,145 @@ class StudyDailyLog(models.Model):
         return f"{u_name}[{self.date}] {self.title} ({self.duration_hours}h)"
 
 
+class PomodoroSubject(models.Model):
+    """番茄钟科目配置模型：每个账户独立拥有并自主维护（英语 / 政治 / 专业课1 / 专业课2 默认预置）"""
+
+    COLOR_CHOICES = [
+        ("blue", "蓝色 (Apple Blue)"),
+        ("orange", "橙色 (Apple Orange)"),
+        ("purple", "紫色 (Apple Purple)"),
+        ("red", "红色 (Apple Red)"),
+        ("green", "绿色 (Apple Green)"),
+        ("teal", "青色 (Teal)"),
+        ("indigo", "靛蓝 (Indigo)"),
+        ("pink", "粉色 (Pink)"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="pomodoro_subjects",
+        verbose_name="所属用户",
+        db_index=True,
+        help_text="番茄钟科目归属用户（每个账户独立配置、互不影响）",
+    )
+    key = models.SlugField(
+        "科目标识 (Key)",
+        max_length=40,
+        blank=True,
+        help_text="唯一英文/数字/连字符标识（如 math、chem、cs408），留空将自动生成；已有历史专注记录的科目建议保留原 Key",
+    )
+    name = models.CharField(
+        "完整名称",
+        max_length=50,
+        help_text="用于学习日记与阶段统计展示，如：数学、化工原理、408计算机基础综合",
+    )
+    short_label = models.CharField(
+        "番茄钟短标签",
+        max_length=12,
+        blank=True,
+        help_text="显示在侧边栏番茄钟按钮上的简短名称（建议 2~4 字；留空自动取完整名称前 4 字）",
+    )
+    linked_subject = models.ForeignKey(
+        Subject,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="pomodoro_subjects",
+        verbose_name="关联题库科目",
+        help_text="可选：关联课程体系中的科目",
+    )
+    color = models.CharField(
+        "统计配色",
+        max_length=20,
+        choices=COLOR_CHOICES,
+        default="blue",
+        help_text="用于学习日记阶段累计色条与标签配色",
+    )
+    order = models.PositiveIntegerField(
+        "排序权重",
+        default=10,
+        help_text="数字越小越靠前",
+    )
+    is_active = models.BooleanField(
+        "是否启用",
+        default=True,
+        help_text="关闭后将从番茄钟选择器中隐藏，但历史专注统计仍保留该科目名称",
+    )
+    created_at = models.DateTimeField("创建时间", auto_now_add=True)
+    updated_at = models.DateTimeField("更新时间", auto_now=True)
+
+    class Meta:
+        db_table = "exams_pomodoro_subject"
+        verbose_name = "番茄钟科目配置"
+        verbose_name_plural = "番茄钟科目配置"
+        ordering = ["order", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "key"],
+                name="uniq_pomodoro_subject_user_key",
+            ),
+        ]
+
+    def _scope_queryset(self):
+        if not self.user_id:
+            return PomodoroSubject.objects.none()
+        qs = PomodoroSubject.objects.filter(user_id=self.user_id)
+        if self.pk:
+            qs = qs.exclude(pk=self.pk)
+        return qs
+
+    def _generate_unique_key(self):
+        candidate = ""
+        if self.linked_subject_id and getattr(self.linked_subject, "code", None):
+            candidate = slugify(self.linked_subject.code)
+        if not candidate and self.name:
+            candidate = slugify(self.name)
+        if not candidate:
+            candidate = f"subj-{uuid.uuid4().hex[:8]}"
+
+        base = candidate.lower()[:36].strip("-") or f"subj-{uuid.uuid4().hex[:8]}"
+        scope_qs = self._scope_queryset()
+        if not scope_qs.filter(key=base).exists():
+            return base
+
+        suffix = 2
+        while True:
+            tail = f"-{suffix}"
+            attempt = f"{base[:40 - len(tail)].rstrip('-')}{tail}"
+            if not scope_qs.filter(key=attempt).exists():
+                return attempt
+            suffix += 1
+
+    def clean(self):
+        self.name = (self.name or "").strip()
+        self.short_label = (self.short_label or "").strip()
+        if self.key:
+            self.key = self.key.strip().lower()
+            if self._scope_queryset().filter(key=self.key).exists():
+                raise ValidationError({"key": "当前账号下已存在相同科目标识 (Key)，请换一个标识。"})
+
+    def save(self, *args, **kwargs):
+        self.name = (self.name or "").strip()
+        if not (self.short_label or "").strip():
+            self.short_label = self.name[:4]
+        else:
+            self.short_label = self.short_label.strip()
+        if not (self.key or "").strip():
+            self.key = self._generate_unique_key()
+        else:
+            self.key = self.key.strip().lower()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        owner = self.user.username if self.user_id else "未分配"
+        return f"[{owner}] {self.name} ({self.key})"
+
+
 class PomodoroSession(models.Model):
     """番茄钟专注记录：每完成一轮专注写入一条，按日期与科目汇总进学习日记"""
 
-    SUBJECT_CHOICES = [
-        ("math", "数学"),
-        ("chem", "化工原理"),
-        ("english", "英语"),
-        ("politics", "政治"),
-    ]
+    SUBJECT_CHOICES = [(item["key"], item["name"]) for item in (*DEFAULT_POMODORO_SUBJECTS, *LEGACY_POMODORO_SUBJECTS)]
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -150,7 +295,7 @@ class PomodoroSession(models.Model):
         verbose_name="所属用户",
     )
     date = models.DateField("归属日期", help_text="该轮专注结束时的本地日期，0:00 前完成的轮次记在当天")
-    subject = models.CharField("专注科目", max_length=20, choices=SUBJECT_CHOICES)
+    subject = models.CharField("专注科目", max_length=40, db_index=True, help_text="对应番茄钟科目配置的 Key")
     minutes = models.PositiveSmallIntegerField("专注分钟数")
     ended_at = models.DateTimeField("结束时间")
     client_id = models.CharField(
@@ -173,7 +318,10 @@ class PomodoroSession(models.Model):
         ]
 
     def __str__(self):
-        return f"[{self.date}] {self.get_subject_display()} {self.minutes} 分钟"
+        from .services import resolve_subject_label
+
+        label = resolve_subject_label(self.subject, user=self.user_id)
+        return f"[{self.date}] {label} {self.minutes} 分钟"
 
 
 class ExamCountdownConfig(models.Model):

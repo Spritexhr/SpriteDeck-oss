@@ -15,7 +15,6 @@
       :is-open="sidebarOpen" 
       :is-collapsed="sidebarCollapsed"
       @close="sidebarOpen = false" 
-      @toggle-collapse="toggleSidebarCollapse"
     />
 
     <!-- 移动端侧边栏遮罩 (柔和高斯模糊半透明) -->
@@ -87,7 +86,7 @@
             </div>
 
             <div v-else-if="!searchQuery.trim()" class="p-8 text-center text-xs sm:text-sm text-apple-gray-500">
-              输入关键字，即时查找真题、错题、考点突破笔记与知识灵感
+              输入关键字，即时查找试卷题目、错题、考点笔记与学科笔记
             </div>
 
             <div v-else-if="isEmptyResults" class="p-8 text-center space-y-3">
@@ -100,7 +99,7 @@
                   @click="goToQuestionsSearch(searchQuery)"
                   class="px-3.5 py-1.5 rounded-full bg-apple-blue/10 hover:bg-apple-blue/20 text-apple-blue text-xs font-semibold border border-apple-blue/25 spring-press transition-all cursor-pointer"
                 >
-                  📚 在历年真题库全库搜索 “{{ searchQuery }}” →
+                  在试卷库全库搜索 “{{ searchQuery }}” →
                 </button>
                 <button
                   type="button"
@@ -130,7 +129,7 @@
               <!-- 1. 真题结果 -->
               <div v-if="searchResults.questions.length" class="space-y-1">
                 <div class="flex items-center justify-between text-xs font-semibold text-apple-gray-500 uppercase tracking-wider px-2">
-                  <span>真题与考题 ({{ searchResults.questions.length }})</span>
+                  <span>试卷题目 ({{ searchResults.questions.length }})</span>
                   <button
                     type="button"
                     @click.stop="goToQuestionsSearch(searchQuery)"
@@ -330,9 +329,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, computed, nextTick, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { api } from '@/api/client'
+import { useAuthStore } from '@/stores/auth'
+import { usePomodoroStore } from '@/stores/pomodoro'
 import type { GlobalSearchResults } from '@/types'
 import AppNavbar from '@/components/layout/AppNavbar.vue'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
@@ -340,6 +341,8 @@ import AppFeedbackHost from '@/components/common/AppFeedbackHost.vue'
 
 const router = useRouter()
 const route = useRoute()
+const authStore = useAuthStore()
+const pomodoroStore = usePomodoroStore()
 const isAuthPage = computed(() => route.name === 'login')
 const sidebarOpen = ref(false)
 const sidebarCollapsed = ref(localStorage.getItem('sidebar_collapsed') === 'true')
@@ -576,12 +579,25 @@ function handleKeydown(e: KeyboardEvent) {
   }
 }
 
+watch(
+  () => authStore.isAuthenticated,
+  (authed) => {
+    if (authed) {
+      void pomodoroStore.syncAndRefresh()
+    }
+  },
+  { immediate: true }
+)
+
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
+  authStore.ensureAuthStatus()
+  pomodoroStore.init()
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
+  pomodoroStore.dispose()
 })
 </script>
 

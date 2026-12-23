@@ -15,8 +15,10 @@ from django.db import models
 from .models import StudyDailyLog, ExamCountdownConfig
 from .services import (
     MAX_SESSION_MINUTES,
-    SUBJECT_LABELS,
     empty_day,
+    get_active_pomodoro_subjects,
+    get_pomodoro_subject_catalog,
+    is_valid_pomodoro_subject,
     pomodoro_by_date,
     record_pomodoro_session,
     study_time_stats,
@@ -25,7 +27,7 @@ from .services import (
 )
 
 
-def _serialize_daily_log(log, pomodoro_day=None):
+def _serialize_daily_log(log, pomodoro_day=None, subject_catalog=None):
     """序列化学习日记 (含当天番茄钟分科专注统计；pomodoro_day 为空时单独查询)"""
     if pomodoro_day is None:
         pomodoro_day = pomodoro_by_date(log.user_id, [log.date]).get(log.date, empty_day())
@@ -40,7 +42,11 @@ def _serialize_daily_log(log, pomodoro_day=None):
         "duration_auto": log.duration_auto,
         "pomodoro_minutes": pomodoro_day["minutes"],
         "pomodoro_rounds": pomodoro_day["rounds"],
-        "pomodoro_by_subject": subject_breakdown(pomodoro_day["by_subject"]),
+        "pomodoro_by_subject": subject_breakdown(
+            pomodoro_day["by_subject"],
+            user=log.user_id,
+            catalog=subject_catalog,
+        ),
         "content": effective_content,
         "efficiency_score": log.efficiency_score,
         "mood": log.mood,
@@ -118,12 +124,16 @@ def api_list_daily_logs(request):
     curr_page = paginator.get_page(page)
     page_logs = list(curr_page)
     pomodoro = pomodoro_by_date(user, {l.date for l in page_logs})
+    subject_catalog = get_pomodoro_subject_catalog(user)
 
     return JsonResponse({
         "total": paginator.count,
         "page": page,
         "num_pages": paginator.num_pages,
-        "results": [_serialize_daily_log(l, pomodoro.get(l.date, empty_day())) for l in page_logs],
+        "results": [
+            _serialize_daily_log(l, pomodoro.get(l.date, empty_day()), subject_catalog=subject_catalog)
+            for l in page_logs
+        ],
     })
 
 
@@ -222,6 +232,20 @@ def api_save_daily_log(request):
         return JsonResponse({"error": str(e)}, status=400)
 
 
+@require_http_methods(["GET"])
+def api_pomodoro_subjects(request):
+    """获取当前用户生效的番茄钟科目列表（优先用户专属启用科目，其次系统全局启用科目）"""
+    user = _get_request_user(request)
+    if not user:
+        return JsonResponse({"error": "Unauthorized"}, status=401)
+    items, is_custom = get_active_pomodoro_subjects(user)
+    return JsonResponse({
+        "success": True,
+        "is_custom": is_custom,
+        "results": items,
+    })
+
+
 @csrf_exempt
 @require_http_methods(["POST"])
 def api_record_pomodoro_session(request):
@@ -239,11 +263,11 @@ def api_record_pomodoro_session(request):
         return JsonResponse({"error": "请求体不是合法 JSON"}, status=400)
 
     client_id = str(payload.get("client_id") or "").strip()
-    subject = payload.get("subject")
+    subject = str(payload.get("subject") or "").strip().lower()
     if not client_id or len(client_id) > 64:
         return JsonResponse({"error": "client_id 缺失或过长"}, status=400)
-    if subject not in SUBJECT_LABELS:
-        return JsonResponse({"error": f"未知科目: {subject}"}, status=400)
+    if not subject or not is_valid_pomodoro_subject(subject, user=user):
+        return JsonResponse({"error": f"未知或未启用的科目: {subject}"}, status=400)
     try:
         minutes = int(payload.get("minutes"))
     except (TypeError, ValueError):
@@ -285,7 +309,7 @@ def api_record_pomodoro_session(request):
         "log_id": log.id,
         "day_minutes": day["minutes"],
         "day_rounds": day["rounds"],
-        "day_by_subject": subject_breakdown(day["by_subject"]),
+        "day_by_subject": subject_breakdown(day["by_subject"], user=user),
     })
 
 
@@ -304,7 +328,7 @@ def api_pomodoro_day(request):
         "date": day_date.isoformat(),
         "minutes": day["minutes"],
         "rounds": day["rounds"],
-        "by_subject": subject_breakdown(day["by_subject"]),
+        "by_subject": subject_breakdown(day["by_subject"], user=user),
     })
 
 

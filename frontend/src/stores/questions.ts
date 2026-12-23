@@ -15,9 +15,22 @@ export interface QuestionFilters {
   has_diagram: boolean
 }
 
+export type QuestionViewMode = 'shelf' | 'questions'
+
 const STORAGE_FILTERS_KEY = 'knowledge_question_filters'
 const STORAGE_PAGE_KEY = 'knowledge_question_page'
 const STORAGE_SCROLL_KEY = 'knowledge_question_scroll'
+const STORAGE_VIEW_MODE_KEY = 'knowledge_question_view_mode'
+
+function getInitialViewMode(): QuestionViewMode {
+  try {
+    const saved = sessionStorage.getItem(STORAGE_VIEW_MODE_KEY)
+    if (saved === 'shelf' || saved === 'questions') return saved
+  } catch (e) {
+    // 忽略异常
+  }
+  return 'shelf'
+}
 
 function getInitialFilters(): QuestionFilters {
   const defaultFilters: QuestionFilters = {
@@ -76,6 +89,9 @@ export const useQuestionsStore = defineStore('questions', () => {
   // 筛选过滤条件
   const filters = reactive<QuestionFilters>(getInitialFilters())
 
+  // 视图模式：试卷架（默认） vs 题目流
+  const viewMode = ref<QuestionViewMode>(getInitialViewMode())
+
   // 分页状态
   const currentPage = ref<number>(getInitialPage())
   const totalPages = ref<number>(1)
@@ -104,8 +120,18 @@ export const useQuestionsStore = defineStore('questions', () => {
       sessionStorage.setItem(STORAGE_FILTERS_KEY, JSON.stringify(filters))
       sessionStorage.setItem(STORAGE_PAGE_KEY, String(currentPage.value))
       sessionStorage.setItem(STORAGE_SCROLL_KEY, String(scrollTop.value))
+      sessionStorage.setItem(STORAGE_VIEW_MODE_KEY, viewMode.value)
     } catch (e) {
       // 忽略存储限制
+    }
+  }
+
+  function setViewMode(mode: QuestionViewMode) {
+    viewMode.value = mode
+    try {
+      sessionStorage.setItem(STORAGE_VIEW_MODE_KEY, mode)
+    } catch (e) {
+      // 忽略
     }
   }
 
@@ -175,6 +201,7 @@ export const useQuestionsStore = defineStore('questions', () => {
 
   return {
     filters,
+    viewMode,
     currentPage,
     totalPages,
     totalCount,
@@ -188,6 +215,7 @@ export const useQuestionsStore = defineStore('questions', () => {
     scrollTop,
     lastViewedQuestionId,
     isInitialized,
+    setViewMode,
     setScrollPosition,
     setLastViewedId,
     setQuestionsData,

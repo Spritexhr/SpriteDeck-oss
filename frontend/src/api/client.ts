@@ -8,6 +8,7 @@ import type {
   StudyTimeStats,
   PomodoroSessionPayload,
   PomodoroDaySummary,
+  PomodoroSubjectItem,
   SubjectMinutes,
   SubjectSpark, 
   KnowledgePoint, 
@@ -18,8 +19,12 @@ import type {
   MindMapNodeDetailResponse,
   MindMapCandidateMistake,
   AuthUser,
+  AuthStatus,
   LoginResponse,
 } from '@/types'
+import { resolveAdminUrl } from '@/config/edition'
+
+export { resolveAdminUrl }
 
 const TOKEN_KEY = 'knowledge_auth_token'
 const USER_KEY = 'knowledge_auth_user'
@@ -87,13 +92,7 @@ http.interceptors.response.use(
 export const api = {
   // 用户登录、首次初始化与状态查询
   getAuthStatus: () =>
-    http.get<{
-      success: boolean
-      single_user_mode: boolean
-      max_users: number
-      initialized: boolean
-      allow_setup: boolean
-    }>('/auth/status/').then(r => r.data),
+    http.get<AuthStatus>('/auth/status/').then(r => r.data),
 
   setupOwner: (payload: { username: string; password: string; confirm_password?: string; email?: string }) =>
     http.post<LoginResponse>('/auth/setup/', payload).then(r => r.data),
@@ -176,6 +175,14 @@ export const api = {
   // 考研阶段学习时长累计统计
   getStudyTimeStats: () => http.get<StudyTimeStats>('/daily-logs/stats/').then(r => r.data),
 
+  // 番茄钟生效科目列表 (由 Django Admin 全局或按用户配置)
+  getPomodoroSubjects: () =>
+    http.get<{
+      success: boolean
+      is_custom: boolean
+      results: PomodoroSubjectItem[]
+    }>('/pomodoro/subjects/').then(r => r.data),
+
   // 番茄钟完成一轮专注后上报 (同一 client_id 幂等)
   recordPomodoroSession: (data: PomodoroSessionPayload) =>
     http.post<{
@@ -250,12 +257,8 @@ export const api = {
 }
 
 export const getAdminUrl = (path: string = '/admin/'): string => {
-  const envBase = (import.meta.env.VITE_ADMIN_BASE_URL || '').trim().replace(/\/+$/, '')
-  let cleanPath = path.startsWith('/') ? path : `/${path}`
-  if (!envBase && cleanPath === '/') {
-    cleanPath = '/admin/'
-  }
-  return `${envBase}${cleanPath}`
+  const env = (import.meta as { env?: Record<string, string | undefined> }).env
+  return resolveAdminUrl(path, env?.VITE_ADMIN_BASE_URL || '')
 }
 
 export default http

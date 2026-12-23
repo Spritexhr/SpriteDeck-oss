@@ -235,7 +235,7 @@ def _login_html(txn: str, client_name: str, username: str, error: str) -> str:
     error_html = f"<p class='error'>{escape(error)}</p>" if error else ""
     return _shell(
         f"""
-        <h1>授权访问考研题库</h1>
+        <h1>授权访问 轻灵题库 SpriteDeck</h1>
         <p>客户端：{escape(client_name)}</p>
         <p>登录后服务端会签发访问凭证，Gemini 会在之后的每次调用里带上它。密码只用于这一次校验。</p>
         {error_html}
@@ -256,7 +256,7 @@ def _shell(inner: str) -> str:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>授权访问考研题库</title>
+  <title>授权访问 轻灵题库 SpriteDeck</title>
   <style>
     body {{ font-family: sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }}
     label {{ display: block; margin: 0.75rem 0; }}

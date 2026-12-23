@@ -1,23 +1,9 @@
 <template>
   <!-- 导图库引导页：未选导图前不挂载画布 -->
   <div class="flex-1 min-h-0 overflow-y-auto bg-[#F5F5F7]">
-    <div class="max-w-7xl mx-auto px-4 py-5 sm:px-6 sm:py-6 lg:px-8 space-y-6">
-      <PageHeader
-        title="知识思维导图"
-        subtitle="学科大纲全景图与专题攻坚导图，直观掌握知识树、核心公式与薄弱错题分布"
-      >
-        <template #actions>
-          <AppButton variant="primary" @click="emit('create')">
-            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
-            <span>新建导图</span>
-          </AppButton>
-        </template>
-      </PageHeader>
-
-      <!-- 筛选过滤栏 (Apple 毛玻璃卡片) -->
-      <GlassCard padding="none" class="p-2 sm:p-2.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div class="max-w-7xl mx-auto px-4 py-5 sm:px-6 sm:py-6 lg:px-8 space-y-5">
+      <!-- 筛选过滤栏 + 新建导图（移除与顶栏重复的 PageHeader） -->
+      <GlassCard padding="none" class="p-2 sm:p-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
         <div class="apple-segmented-container overflow-x-auto no-scrollbar select-none">
           <button
             v-for="chip in subjectChips"
@@ -32,28 +18,36 @@
           </button>
         </div>
 
-        <div class="relative w-full md:w-72 shrink-0 pr-1">
-          <input
-            :value="galleryQuery"
-            @input="emit('update:galleryQuery', ($event.target as HTMLInputElement).value)"
-            type="text"
-            placeholder="搜索导图名称或说明..."
-            class="apple-input apple-input-search w-full"
-          />
-          <svg class="w-3.5 h-3.5 text-apple-gray-400 absolute left-3 top-2.5 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          <button
-            v-if="galleryQuery"
-            type="button"
-            @click="emit('update:galleryQuery', '')"
-            class="absolute right-2.5 top-2 text-apple-gray-400 hover:text-apple-gray-600 p-0.5 spring-press"
-            title="清空"
-          >
-            <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
-              <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+        <div class="flex items-center gap-2 w-full md:w-auto shrink-0">
+          <div class="relative flex-1 md:w-64">
+            <input
+              :value="galleryQuery"
+              @input="emit('update:galleryQuery', ($event.target as HTMLInputElement).value)"
+              type="text"
+              placeholder="搜索导图名称或说明..."
+              class="apple-input apple-input-search w-full"
+            />
+            <svg class="w-3.5 h-3.5 text-apple-gray-400 absolute left-3 top-2.5 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-          </button>
+            <button
+              v-if="galleryQuery"
+              type="button"
+              @click="emit('update:galleryQuery', '')"
+              class="absolute right-2.5 top-2 text-apple-gray-400 hover:text-apple-gray-600 p-0.5 spring-press"
+              title="清空"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+              </svg>
+            </button>
+          </div>
+          <AppButton variant="primary" size="sm" class="h-9 shrink-0 whitespace-nowrap" @click="emit('create')">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span>新建导图</span>
+          </AppButton>
         </div>
       </GlassCard>
 
@@ -256,7 +250,6 @@
 <script setup lang="ts">
 import type { MindMapListItem } from '@/types'
 import type { GallerySection } from '@/utils/mindmapFormat'
-import PageHeader from '@/components/common/PageHeader.vue'
 import GlassCard from '@/components/common/GlassCard.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import AppButton from '@/components/common/AppButton.vue'

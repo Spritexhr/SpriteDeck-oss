@@ -1,6 +1,6 @@
-# 🚀 knowledge_db 独立 MCP 核心服务模块 (Model Context Protocol)
+# 🚀 轻灵题库 SpriteDeck 独立 MCP 核心服务模块 (Model Context Protocol)
 
-本目录为 `knowledge_db` 系统独立的 **MCP (Model Context Protocol)** 核心服务模块。专为大语言模型（Agent）设计，提供**极低 Token 消耗、严格身份鉴权与 Django 细粒度权限隔离、高结构化控制、零冷启动延迟与多端并发共享**的 Django 智能体控制中枢。
+本目录为 **轻灵题库 SpriteDeck**（项目包 `knowledge_db`）独立的 **MCP (Model Context Protocol)** 核心服务模块。专为大语言模型（Agent）设计，提供**极低 Token 消耗、严格身份鉴权与 Django 细粒度权限隔离、高结构化控制、零冷启动延迟与多端并发共享**的 Django 智能体控制中枢。
 
 ---
 
@@ -143,7 +143,7 @@ Cursor 只使用一种接法：在 `mcp.json` 里把凭证放进 `Authorization`
 ```json
 {
   "mcpServers": {
-    "knowledge_db": {
+    "spritedeck": {
       "url": "https://mcp.example.com/mcp",
       "headers": {
         "Authorization": "Bearer ${env:MCP_AUTH_TOKEN}"
@@ -160,7 +160,7 @@ Cursor 只使用一种接法：在 `mcp.json` 里把凭证放进 `Authorization`
 Claude Code 远程连接同样只带请求头：
 
 ```bash
-claude mcp add --transport http knowledge_db "http://127.0.0.1:48084/mcp" --header "Authorization: Bearer ${MCP_AUTH_TOKEN}"
+claude mcp add --transport http spritedeck "http://127.0.0.1:48084/mcp" --header "Authorization: Bearer ${MCP_AUTH_TOKEN}"
 ```
 
 ### Gemini 网页端

@@ -1,36 +1,17 @@
 <template>
-  <div class="max-w-7xl mx-auto space-y-6">
-    <!-- 顶部标题栏与 iOS 分段控制器 -->
-    <PageHeader
-      title="错题复盘工坊"
-      subtitle="聚焦周末错题沉淀与复查，每周周末集中消灭当周及过往薄弱卡点"
-    >
-      <template #actions>
-        <div class="apple-segmented-container overflow-x-auto no-scrollbar select-none shrink-0">
-          <button
-            v-for="tab in TABS"
-            :key="tab.value"
-            type="button"
-            @click="setTab(tab.value)"
-            class="apple-segmented-btn shrink-0"
-            :class="activeTab === tab.value ? 'apple-segmented-btn-active' : ''"
-          >
-            <span>{{ tab.label }}</span>
-          </button>
-        </div>
-      </template>
-    </PageHeader>
-
-    <!-- 搜索与多维筛选工具栏 -->
+  <div class="max-w-7xl mx-auto space-y-5">
+    <!-- 极简单行工具栏与筛选浮层 -->
     <MistakeFilterBar
+      :active-tab="activeTab"
+      :tabs="TABS"
       :filters="filters"
       :total-count="totalCount"
-      :has-active-filters="hasActiveFilters"
       :weeks-list="weeksList"
       :source-categories-list="sourceCategoriesList"
       :subjects-list="subjectsList"
       :error-reasons-list="errorReasonsList"
       :mastery-levels-list="masteryLevelsList"
+      @change-tab="setTab"
       @update-filter="onUpdateFilter"
       @search="handleSearch"
       @clear-search="clearSearch"
@@ -85,7 +66,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { api } from '@/api/client'
 import type { MistakeRecord } from '@/types'
@@ -97,7 +78,6 @@ import { useMistakesStore, type MistakeFilters, type MistakeTab } from '@/stores
 import { useFeedback } from '@/composables/useFeedback'
 import { useImageLightbox } from '@/composables/useImageLightbox'
 import { useScrollRestore } from '@/composables/useScrollRestore'
-import PageHeader from '@/components/common/PageHeader.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import AppButton from '@/components/common/AppButton.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
@@ -106,11 +86,10 @@ import MistakeFilterBar from '@/components/mistakes/MistakeFilterBar.vue'
 import MistakeListCard from '@/components/mistakes/MistakeListCard.vue'
 
 const TABS: Array<{ value: MistakeTab; label: string }> = [
-  { value: 'week_due', label: '本周待攻克' },
-  { value: 'this_week', label: '本周新增' },
+  { value: 'week_due', label: '待攻克' },
   { value: 'starred', label: '重点星标' },
-  { value: 'resolved', label: '已攻克归档' },
-  { value: 'all', label: '全部错题' },
+  { value: 'resolved', label: '已攻克' },
+  { value: 'all', label: '全部' },
 ]
 
 const VALID_TABS: MistakeTab[] = ['week_due', 'this_week', 'starred', 'resolved', 'all', 'due', 'mastered']
@@ -124,6 +103,7 @@ const { highlightedId, readScrollTop, scrollToTop, restoreScroll } = useScrollRe
 
 const loading = ref(true)
 const expandedAnswers = reactive<Record<number, boolean>>({})
+let isSyncingUrl = false
 
 const filters = store.filters
 const activeTab = computed(() => store.activeTab)
@@ -200,7 +180,12 @@ function syncUrlQuery() {
     Object.keys(query).every((key) => String(query[key]) === String(currentQuery[key]))
 
   if (!isSame) {
-    router.replace({ query }).catch(() => {})
+    isSyncingUrl = true
+    router.replace({ query }).catch(() => {}).finally(() => {
+      nextTick(() => {
+        isSyncingUrl = false
+      })
+    })
   }
 }
 
@@ -384,11 +369,26 @@ function handleLegacyQueryParams(): boolean {
 }
 
 watch(
-  () => route.query.mistake_id,
-  (newMistakeId) => {
-    if (newMistakeId) {
-      router.replace(`/mistakes/${newMistakeId}`).catch(() => {})
+  () => route.query,
+  (q) => {
+    if (isSyncingUrl || route.name !== 'mistakes') return
+    if (q.mistake_id) {
+      router.replace(`/mistakes/${q.mistake_id}`).catch(() => {})
+      return
     }
+    const nextTab = q.tab && VALID_TABS.includes(String(q.tab) as MistakeTab)
+      ? (String(q.tab) as MistakeTab)
+      : 'week_due'
+    store.setActiveTab(nextTab, false)
+    filters.search = q.search !== undefined ? String(q.search) : ''
+    filters.week = q.week !== undefined && q.week !== '' ? String(q.week) : ''
+    filters.source_category = q.source_category !== undefined ? String(q.source_category) : ''
+    filters.subject = q.subject !== undefined ? String(q.subject) : ''
+    filters.reason = q.reason !== undefined ? String(q.reason) : ''
+    filters.mastery = q.mastery !== undefined && q.mastery !== '' ? String(q.mastery) : ''
+    const page = q.page ? parseInt(String(q.page), 10) : 1
+    clearExpandedAnswers()
+    void fetchMistakes(Number.isFinite(page) && page > 0 ? page : 1, true)
   }
 )
 

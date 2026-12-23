@@ -3,12 +3,14 @@ FROM node:20-alpine AS builder
 
 ARG NPM_REGISTRY=""
 ARG VITE_ADMIN_BASE_URL=""
+ARG VITE_APP_VERSION=""
 ENV VITE_ADMIN_BASE_URL=$VITE_ADMIN_BASE_URL
+ENV VITE_APP_VERSION=$VITE_APP_VERSION
 
 WORKDIR /app
 
-# 复制包清单
-COPY package.json package-lock.json* ./
+# 复制包清单（以及可选的镜像源配置）
+COPY package.json package-lock.json* .npmrc* ./
 
 # 安装依赖（如需使用镜像源，可通过 --build-arg NPM_REGISTRY=... 指定）
 RUN if [ -n "$NPM_REGISTRY" ]; then \

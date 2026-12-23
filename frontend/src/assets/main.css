@@ -72,6 +72,28 @@
   }
 }
 
+@layer components {
+  /* 统一标准下拉选择框（置于 components 层，确保 h-6 / py-0 / pl-1.5 等工具类可正常覆盖） */
+  .apple-select {
+    height: 2.25rem; /* 36px - 与 apple-input / apple-btn 保持像素级绝对高度对齐 */
+    padding-left: 0.75rem;
+    padding-right: 1.5rem;
+    border-radius: 0.75rem;
+    background-color: #FFFFFF;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    color: #28282B;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    transition: all 0.15s ease;
+  }
+  .apple-select:focus {
+    outline: none;
+    border-color: #0071e3;
+    box-shadow: 0 0 0 2px rgba(0, 113, 227, 0.15);
+  }
+}
+
 @layer utilities {
   /* ==========================================================================
      Apple 毛玻璃与材质系统 (Materials & Translucency - WWDC 2018 §12)
@@ -197,26 +219,6 @@
   .apple-input-search {
     padding-left: 2.25rem !important;
     padding-right: 2rem !important;
-  }
-
-  /* 统一标准下拉选择框 */
-  .apple-select {
-    height: 2.25rem; /* 36px - 与 apple-input / apple-btn 保持像素级绝对高度对齐 */
-    padding-left: 0.75rem;
-    padding-right: 1.5rem;
-    border-radius: 0.75rem;
-    background-color: #FFFFFF;
-    border: 1px solid rgba(0, 0, 0, 0.08);
-    color: #28282B;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
-    transition: all 0.15s ease;
-  }
-  .apple-select:focus {
-    outline: none;
-    border-color: #0071e3;
-    box-shadow: 0 0 0 2px rgba(0, 113, 227, 0.15);
   }
 
   /* 统一分段控制器容器 */

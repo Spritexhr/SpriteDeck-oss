@@ -13,7 +13,7 @@ exams 向后兼容模型层
 from apps.curriculum.models import Subject, Chapter, KnowledgePoint, MindMap, SubjectQuestionType
 from apps.questions.models import ExamPaper, ExamPaperCategory, ExamQuestion
 from apps.mistakes.models import MistakeRecord, MistakeSource
-from apps.study_logs.models import StudyDailyLog, ExamCountdownConfig
+from apps.study_logs.models import StudyDailyLog, ExamCountdownConfig, PomodoroSession, PomodoroSubject
 from apps.sparks.models import SubjectSpark, SubjectNote
 
 __all__ = [
@@ -29,6 +29,8 @@ __all__ = [
     "MistakeSource",
     "StudyDailyLog",
     "ExamCountdownConfig",
+    "PomodoroSession",
+    "PomodoroSubject",
     "SubjectSpark",
     "SubjectNote",
 ]

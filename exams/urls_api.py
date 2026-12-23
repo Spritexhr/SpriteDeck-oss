@@ -56,6 +56,7 @@ urlpatterns = [
     path('daily-logs/stats/', views_api.api_study_time_stats, name='api_study_time_stats'),
 
     # 番茄钟专注上报 (自动汇总进学习日记)
+    path('pomodoro/subjects/', views_api.api_pomodoro_subjects, name='api_pomodoro_subjects'),
     path('pomodoro/sessions/', views_api.api_record_pomodoro_session, name='api_record_pomodoro_session'),
     path('pomodoro/today/', views_api.api_pomodoro_day, name='api_pomodoro_day'),
     

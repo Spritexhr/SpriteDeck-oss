@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from '@/api/client'
-import type { AuthUser } from '@/types'
+import type { AuthUser, AuthStatus } from '@/types'
 
 export const useAuthStore = defineStore('auth', () => {
   const tokenKey = 'knowledge_auth_token'
@@ -20,8 +20,12 @@ export const useAuthStore = defineStore('auth', () => {
   }
   const user = ref<AuthUser | null>(initialUser)
   const loading = ref<boolean>(false)
+  const authStatus = ref<AuthStatus | null>(null)
+  const authStatusLoaded = ref<boolean>(false)
+  let authStatusPromise: Promise<AuthStatus> | null = null
 
   const isAuthenticated = computed(() => !!sessionToken.value && !!user.value)
+  const isSingleUserMode = computed<boolean>(() => authStatus.value?.single_user_mode === true)
 
   function setAuth(token: string, userData: AuthUser) {
     sessionToken.value = token
@@ -37,8 +41,31 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem(userKey)
   }
 
-  async function fetchAuthStatus() {
-    return api.getAuthStatus()
+  async function fetchAuthStatus(force = false): Promise<AuthStatus> {
+    if (!force && authStatusLoaded.value && authStatus.value) {
+      return authStatus.value
+    }
+    if (!force && authStatusPromise) {
+      return authStatusPromise
+    }
+    authStatusPromise = api.getAuthStatus()
+      .then(res => {
+        authStatus.value = res
+        authStatusLoaded.value = true
+        return res
+      })
+      .finally(() => {
+        authStatusPromise = null
+      })
+    return authStatusPromise
+  }
+
+  async function ensureAuthStatus(): Promise<void> {
+    try {
+      await fetchAuthStatus()
+    } catch (e) {
+      // 忽略状态查询异常，避免阻塞已登录页面的正常渲染
+    }
   }
 
   async function setupOwner(payload: { username: string; password: string; confirm_password?: string; email?: string }) {
@@ -47,6 +74,14 @@ export const useAuthStore = defineStore('auth', () => {
       const res = await api.setupOwner(payload)
       if (res.success && res.user && res.session_id) {
         setAuth(res.session_id, res.user)
+        authStatus.value = {
+          success: true,
+          single_user_mode: authStatus.value?.single_user_mode ?? true,
+          max_users: authStatus.value?.max_users ?? 1,
+          initialized: true,
+          allow_setup: false,
+        }
+        authStatusLoaded.value = true
         return { success: true, message: res.message || '初始化成功' }
       }
       return { success: false, message: res.message || '初始化失败' }
@@ -130,9 +165,13 @@ export const useAuthStore = defineStore('auth', () => {
     sessionToken,
     isAuthenticated,
     loading,
+    authStatus,
+    authStatusLoaded,
+    isSingleUserMode,
     setAuth,
     clearAuth,
     fetchAuthStatus,
+    ensureAuthStatus,
     setupOwner,
     login,
     register,

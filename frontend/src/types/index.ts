@@ -118,11 +118,22 @@ export interface MistakeRecord {
   created_at: string
 }
 
-export type PomodoroSubjectKey = 'math' | 'chem' | 'english' | 'politics'
+export type PomodoroSubjectKey = string
+
+export interface PomodoroSubjectItem {
+  key: string
+  name: string
+  short_label: string
+  color: string
+  order: number
+  linked_subject_id?: number | null
+}
 
 export interface SubjectMinutes {
   key: PomodoroSubjectKey
   label: string
+  short_label?: string
+  color?: string
   minutes: number
 }
 
@@ -416,6 +427,14 @@ export interface AuthUser {
   email?: string
   is_staff?: boolean
   is_superuser?: boolean
+}
+
+export interface AuthStatus {
+  success: boolean
+  single_user_mode: boolean
+  max_users: number
+  initialized: boolean
+  allow_setup: boolean
 }
 
 export interface LoginResponse {

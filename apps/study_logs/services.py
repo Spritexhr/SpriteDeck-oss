@@ -2,6 +2,7 @@
 """
 番茄钟专注计时与学习日记联动服务
 
+- 支持通过 PomodoroSubject 在 Django Admin 中按用户独立配置科目（默认预置：英语 / 政治 / 专业课1 / 专业课2）；
 - 每完成一轮专注，前端上报一条 PomodoroSession，归属日期为该轮结束时的本地日期；
 - 当天有效学习时长只随番茄钟累计刷新，不接受手填；
 - 考研阶段累计按天合计：仍标记为手填的历史日记取原值，其余取番茄钟累计。
@@ -14,12 +15,132 @@ from django.db import transaction
 from django.db.models import Count, Sum
 from django.utils import timezone
 
-from .models import PomodoroSession, StudyDailyLog
+from .models import (
+    DEFAULT_POMODORO_SUBJECTS,
+    LEGACY_POMODORO_SUBJECTS,
+    PomodoroSession,
+    PomodoroSubject,
+    StudyDailyLog,
+)
 
-SUBJECT_LABELS = dict(PomodoroSession.SUBJECT_CHOICES)
-SUBJECT_ORDER = [key for key, _ in PomodoroSession.SUBJECT_CHOICES]
+SUBJECT_LABELS = {
+    item["key"]: item["name"]
+    for item in (*DEFAULT_POMODORO_SUBJECTS, *LEGACY_POMODORO_SUBJECTS)
+}
+SUBJECT_ORDER = [item["key"] for item in DEFAULT_POMODORO_SUBJECTS]
 MAX_SESSION_MINUTES = 180
 MAX_DAY_MINUTES = 24 * 60
+
+
+def _user_id_of(user):
+    if user is None:
+        return None
+    return user.pk if hasattr(user, "pk") else user
+
+
+def _serialize_pomodoro_subject(obj):
+    return {
+        "key": obj.key,
+        "name": obj.name,
+        "short_label": obj.short_label or obj.name[:4],
+        "color": obj.color or "blue",
+        "order": obj.order,
+        "linked_subject_id": obj.linked_subject_id,
+    }
+
+
+def _default_subject_items():
+    return [{**item, "linked_subject_id": None} for item in DEFAULT_POMODORO_SUBJECTS]
+
+
+def ensure_user_pomodoro_subjects(user):
+    """若用户名下尚无任何番茄钟科目配置，则自动初始化个人默认四科（英语 / 政治 / 专业课1 / 专业课2）"""
+    user_id = _user_id_of(user)
+    if not user_id:
+        return
+    if PomodoroSubject.objects.filter(user_id=user_id).exists():
+        return
+    for item in DEFAULT_POMODORO_SUBJECTS:
+        PomodoroSubject.objects.get_or_create(
+            user_id=user_id,
+            key=item["key"],
+            defaults={
+                "name": item["name"],
+                "short_label": item["short_label"],
+                "color": item["color"],
+                "order": item["order"],
+                "is_active": True,
+            },
+        )
+
+
+def get_active_pomodoro_subjects(user=None):
+    """
+    获取当前用户生效的启用番茄钟科目列表（账户私有，互不影响）。
+    :return: (items, is_custom)
+    """
+    user_id = _user_id_of(user)
+    if user_id:
+        ensure_user_pomodoro_subjects(user_id)
+        user_qs = list(
+            PomodoroSubject.objects.filter(user_id=user_id, is_active=True).order_by("order", "id")
+        )
+        if user_qs:
+            return [_serialize_pomodoro_subject(obj) for obj in user_qs], True
+
+    return _default_subject_items(), False
+
+
+def get_pomodoro_subject_catalog(user=None):
+    """
+    获取当前用户可见的完整科目元信息字典（包含停用与历史默认科目，用于历史统计保留名称与配色）。
+    :return: (ordered_keys, meta_by_key)
+    """
+    user_id = _user_id_of(user)
+    meta_by_key = {item["key"]: dict(item) for item in LEGACY_POMODORO_SUBJECTS}
+    for item in DEFAULT_POMODORO_SUBJECTS:
+        meta_by_key[item["key"]] = dict(item)
+
+    user_rows = []
+    if user_id:
+        user_rows = list(PomodoroSubject.objects.filter(user_id=user_id).order_by("order", "id"))
+        for obj in user_rows:
+            meta_by_key[obj.key] = _serialize_pomodoro_subject(obj)
+
+    ordered_keys = []
+    seen = set()
+
+    def _push(key):
+        if key not in seen:
+            seen.add(key)
+            ordered_keys.append(key)
+
+    for obj in user_rows:
+        if obj.is_active:
+            _push(obj.key)
+    for obj in user_rows:
+        _push(obj.key)
+    for item in DEFAULT_POMODORO_SUBJECTS:
+        _push(item["key"])
+    for item in LEGACY_POMODORO_SUBJECTS:
+        _push(item["key"])
+
+    return ordered_keys, meta_by_key
+
+
+def resolve_subject_label(key, user=None):
+    """解析科目标识对应的显示名称，兼容停用与历史科目"""
+    _, meta_by_key = get_pomodoro_subject_catalog(user)
+    meta = meta_by_key.get(key)
+    if meta:
+        return meta["name"]
+    return key
+
+
+def is_valid_pomodoro_subject(key, user=None):
+    """校验科目标识是否属于当前用户可用且已启用的科目列表"""
+    items, _ = get_active_pomodoro_subjects(user)
+    return key in {item["key"] for item in items}
 
 
 def empty_day():
@@ -47,13 +168,40 @@ def pomodoro_by_date(user, dates=None):
     return result
 
 
-def subject_breakdown(by_subject):
-    """把 {科目键: 分钟} 转为按固定科目顺序排列的列表，省略 0 分钟的科目"""
-    return [
-        {"key": key, "label": SUBJECT_LABELS[key], "minutes": by_subject[key]}
-        for key in SUBJECT_ORDER
-        if by_subject.get(key, 0) > 0
-    ]
+def subject_breakdown(by_subject, user=None, catalog=None):
+    """把 {科目键: 分钟} 转为按科目配置顺序排列的列表，省略 0 分钟的科目并保留历史停用/自定义科目"""
+    if not by_subject:
+        return []
+    ordered_keys, meta_by_key = catalog if catalog is not None else get_pomodoro_subject_catalog(user)
+    items = []
+    seen = set()
+    for key in ordered_keys:
+        minutes = by_subject.get(key, 0)
+        if minutes > 0:
+            meta = meta_by_key.get(key)
+            items.append({
+                "key": key,
+                "label": meta["name"] if meta else key,
+                "short_label": meta["short_label"] if meta else key[:4],
+                "color": meta["color"] if meta else "gray",
+                "minutes": minutes,
+            })
+            seen.add(key)
+
+    for key in sorted(by_subject):
+        if key in seen:
+            continue
+        minutes = by_subject.get(key, 0)
+        if minutes > 0:
+            meta = meta_by_key.get(key)
+            items.append({
+                "key": key,
+                "label": meta["name"] if meta else key,
+                "short_label": meta["short_label"] if meta else key[:4],
+                "color": meta["color"] if meta else "gray",
+                "minutes": minutes,
+            })
+    return items
 
 
 def minutes_to_hours(minutes):
@@ -137,6 +285,6 @@ def study_time_stats(user, today=None):
         "week_minutes": sum(m for d, m in daily.items() if week_start <= d <= today),
         "pomodoro_minutes": sum(by_subject.values()),
         "pomodoro_rounds": rounds,
-        "by_subject": subject_breakdown(by_subject),
+        "by_subject": subject_breakdown(by_subject, user=user),
         "unassigned_minutes": unassigned,
     }

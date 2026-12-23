@@ -445,7 +445,7 @@ class OAuthProvider:
             "authorization_servers": [root],
             "scopes_supported": [SCOPE],
             "bearer_methods_supported": ["header"],
-            "resource_name": "knowledge_db 考研题库",
+            "resource_name": "轻灵题库 SpriteDeck",
         }
 
     def register_client(self, payload: Dict[str, Any]) -> Dict[str, Any]:

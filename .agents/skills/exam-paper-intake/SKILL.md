@@ -1,11 +1,11 @@
 ---
 name: exam-paper-intake
-description: 通用试卷数字化与 MCP 批量入库示例技能（学科无关）。支持多模态 LaTeX OCR 提取、题型识别、大题小问拆解、自适应紧凑切图 (Tight BBox)、按试卷类别与卷次精确归档，并通过 Knowledge DB MCP 完成质检与原地自愈。
+description: 通用试卷数字化与 MCP 批量入库示例技能（学科无关）。支持多模态 LaTeX OCR 提取、题型识别、大题小问拆解、自适应紧凑切图 (Tight BBox)、按试卷类别与卷次精确归档，并通过 轻灵题库 SpriteDeck MCP 完成质检与原地自愈。
 ---
 
 # 通用试卷数字化与批量入库技能（示例）
 
-当用户提供自有或合法授权的试卷扫描件/图片，并希望将其结构化录入 Knowledge DB 题库（`ExamQuestion`）时，可参考本通用流程。
+当用户提供自有或合法授权的试卷扫描件/图片，并希望将其结构化录入 轻灵题库 SpriteDeck 题库（`ExamQuestion`）时，可参考本通用流程。
 
 > **核心原则**：
 > 1. **学科无关，认卷不混淆**：始终使用 `(subject, paper_category, paper_sequence)` 或 `paper_id` 精确定位一张试卷，不要仅凭 `subject + year` 区分真题与模拟卷。

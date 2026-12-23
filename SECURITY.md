@@ -1,4 +1,4 @@
-# 安全策略 (Security Policy)
+# 安全策略 (Security Policy) — 轻灵题库 SpriteDeck
 
 ## 支持版本
 

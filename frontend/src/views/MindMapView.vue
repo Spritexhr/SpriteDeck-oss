@@ -1,5 +1,5 @@
 <template>
-  <div class="h-[calc(100vh-4.5rem)] flex flex-col relative overflow-hidden -m-4 sm:-m-6 lg:-m-8">
+  <div class="h-[calc(100vh-3.5rem)] flex flex-col relative overflow-hidden -my-5 sm:-my-6 -mx-4 sm:-mx-6 lg:-mx-8">
     <!-- 阶段 1：导图库引导页（未选导图前不挂载画布） -->
     <MindMapGallery
       v-if="stage === 'gallery'"

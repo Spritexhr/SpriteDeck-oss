@@ -10,14 +10,11 @@
     <div class="h-14 px-4 flex items-center border-b border-black/[0.05] shrink-0" :class="isCollapsed ? 'justify-center' : 'justify-between'">
       <router-link to="/" class="flex items-center gap-3 overflow-hidden group">
         <div class="w-8 h-8 rounded-xl bg-gradient-to-b from-apple-blue to-blue-600 flex items-center justify-center text-white text-xs font-mono font-bold shrink-0 shadow-apple-sm group-hover:scale-105 spring-press transition-transform">
-          K
+          S
         </div>
-        <div v-if="!isCollapsed" class="flex flex-col truncate">
+        <div v-if="!isCollapsed" class="flex flex-col justify-center truncate">
           <span class="font-bold text-sm text-apple-gray-900 tracking-tight truncate">
-            Knowledge DB
-          </span>
-          <span class="text-xs text-apple-gray-500 font-medium tracking-wide">
-            智能真题与复盘
+            SpriteDeck
           </span>
         </div>
       </router-link>
@@ -70,31 +67,9 @@
       </router-link>
     </nav>
 
-    <!-- 中部：考研番茄钟，固定在导航和折叠按钮之间 -->
-    <div class="shrink-0 border-t border-black/[0.05] pt-2.5 pb-2" :class="isCollapsed ? 'px-1.5' : 'px-2.5'">
+    <!-- 底部：极简番茄钟快捷控制条 -->
+    <div class="shrink-0 border-t border-black/[0.05] py-2.5" :class="isCollapsed ? 'px-1.5' : 'px-2.5'">
       <PomodoroTimer :collapsed="!!isCollapsed" />
-    </div>
-
-    <!-- 底部：折叠/展开切换按钮 (桌面端) -->
-    <div class="p-3 border-t border-black/[0.05] hidden sm:block shrink-0">
-      <button
-        @click="$emit('toggle-collapse')"
-        class="w-full flex items-center rounded-xl text-sm font-medium text-apple-gray-600 hover:text-apple-gray-900 hover:bg-black/[0.04] spring-press transition-all"
-        :class="isCollapsed ? 'justify-center p-2' : 'gap-2.5 px-3 py-2'"
-        :title="isCollapsed ? '展开侧边栏' : '折叠侧边栏'"
-      >
-        <svg 
-          class="w-4 h-4 shrink-0 transition-transform duration-300 ease-apple-spring" 
-          :class="isCollapsed ? 'rotate-180' : ''"
-          fill="none" 
-          viewBox="0 0 24 24" 
-          stroke="currentColor" 
-          stroke-width="1.75"
-        >
-          <path stroke-linecap="round" stroke-linejoin="round" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
-        </svg>
-        <span v-if="!isCollapsed" class="tracking-tight">收起导航栏</span>
-      </button>
     </div>
   </aside>
 </template>
@@ -111,7 +86,6 @@ defineProps<{
 
 defineEmits<{
   (e: 'close'): void
-  (e: 'toggle-collapse'): void
 }>()
 
 const route = useRoute()
@@ -159,9 +133,9 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { title: '总览仪表盘', path: '/', icon: IconDashboard },
-  { title: '历年真题库', path: '/questions', icon: IconQuestions },
+  { title: '试卷库', path: '/questions', icon: IconQuestions },
   { title: '错题周复盘', path: '/mistakes', icon: IconMistakes },
-  { title: '知识思维导图', path: '/mindmap', icon: IconMindmap, badge: 'New' },
+  { title: '知识思维导图', path: '/mindmap', icon: IconMindmap },
   { title: '考点知识图谱', path: '/knowledge-tree', icon: IconKnowledge },
   { title: '学习日常记', path: '/daily-log', icon: IconDailyLog },
   { title: '学科笔记库', path: '/sparks', icon: IconNotes },

@@ -33,26 +33,23 @@
       </div>
     </div>
 
-    <!-- 中间全局搜索栏 (macOS Spotlight 快捷触发器) -->
-    <div class="flex-1 max-w-md mx-6 hidden md:block">
+    <!-- 中间：居中极简搜索胶囊 (点击或 ⌘K / Ctrl+K 呼出 Spotlight) -->
+    <div class="hidden md:flex flex-1 justify-center px-4 min-w-0">
       <button
         @click="$emit('open-search')"
-        class="w-full h-9 px-4 rounded-full bg-black/[0.04] hover:bg-black/[0.07] border border-black/[0.05] text-xs sm:text-sm text-apple-gray-600 hover:text-apple-gray-900 flex items-center justify-between transition-all group select-none spring-press"
+        class="w-full max-w-[220px] lg:max-w-[260px] h-9 px-4 rounded-full bg-black/[0.04] hover:bg-black/[0.07] border border-black/[0.06] text-xs sm:text-sm text-apple-gray-500 hover:text-apple-gray-800 inline-flex items-center justify-center gap-2 transition-all group spring-press select-none"
+        title="全站快速检索 (⌘K)"
+        aria-label="全站快速检索"
       >
-        <span class="flex items-center gap-2.5 truncate">
-          <svg class="w-4 h-4 text-apple-gray-400 group-hover:text-apple-blue transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          <span class="truncate text-apple-gray-500 group-hover:text-apple-gray-700 font-normal">全站快速检索 (题号、考点、错题、灵感)...</span>
-        </span>
-        <kbd class="text-xs font-mono px-2 py-0.5 rounded-md bg-white text-apple-gray-600 shadow-xs border border-black/[0.08] shrink-0 font-bold group-hover:border-black/20 transition-all">
-          ⌘K
-        </kbd>
+        <svg class="w-4 h-4 text-apple-gray-400 group-hover:text-apple-blue transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <span class="truncate">搜索</span>
       </button>
     </div>
 
     <!-- 右侧操作区 -->
-    <div class="flex items-center gap-2.5">
+    <div class="flex items-center gap-2 shrink-0">
       <!-- 考研倒计时常驻胶囊徽章 -->
       <router-link
         to="/"
@@ -80,11 +77,12 @@
         </span>
       </router-link>
 
-      <!-- 移动端搜索图标按钮 -->
+      <!-- 移动端全站检索图标按钮 (桌面端使用中间居中胶囊) -->
       <button
         @click="$emit('open-search')"
-        class="md:hidden p-2 rounded-xl text-apple-gray-600 hover:text-apple-gray-900 hover:bg-black/[0.05] active:scale-95 spring-press transition-all"
-        title="全局搜索 (⌘K)"
+        class="md:hidden w-8 h-8 inline-flex items-center justify-center rounded-full text-apple-gray-600 hover:text-apple-gray-900 hover:bg-black/[0.06] active:scale-95 spring-press transition-all shrink-0"
+        title="全站快速检索 (⌘K)"
+        aria-label="全站快速检索"
       >
         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -95,21 +93,21 @@
       <a 
         :href="getAdminUrl('/admin/')" 
         target="_blank"
-        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-apple-gray-700 hover:text-apple-gray-900 bg-white/70 hover:bg-white border border-black/[0.08] shadow-xs active:scale-95 spring-press transition-all"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-apple-gray-700 hover:text-apple-gray-900 bg-white/70 hover:bg-white border border-black/[0.08] shadow-xs active:scale-95 spring-press transition-all whitespace-nowrap shrink-0"
         title="打开 Django Admin 管理后台"
       >
-        <svg class="w-3.5 h-3.5 text-apple-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg class="w-3.5 h-3.5 text-apple-gray-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
         </svg>
-        <span>Admin ↗</span>
+        <span class="whitespace-nowrap">Admin ↗</span>
       </a>
 
       <!-- 用户信息与退出登录 -->
-      <div v-if="authStore.user" class="inline-flex items-center gap-1.5 pl-2 border-l border-black/[0.08]">
+      <div v-if="authStore.user" class="inline-flex items-center gap-1.5 pl-2 border-l border-black/[0.08] shrink-0">
         <div 
           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold text-apple-gray-800 bg-black/[0.04] border border-black/[0.05]"
-          :title="authStore.user.is_superuser ? '知识库所有者' : '本地用户'"
+          :title="authStore.user.is_superuser ? edition.superuserTooltip : edition.normalUserTooltip"
         >
           <span class="w-1.5 h-1.5 rounded-full" :class="authStore.user.is_superuser ? 'bg-apple-purple' : 'bg-apple-blue'"></span>
           <span class="max-w-[80px] truncate">{{ authStore.user.username }}</span>
@@ -134,10 +132,12 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, getAdminUrl } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useFeedback } from '@/composables/useFeedback'
+import { getEditionCopy } from '@/config/edition'
 import type { ExamCountdownData } from '@/types'
 
 const router = useRouter()
 const authStore = useAuthStore()
+const edition = computed(() => getEditionCopy(authStore.isSingleUserMode))
 const { confirmDialog } = useFeedback()
 
 async function handleLogout() {
@@ -182,13 +182,13 @@ onMounted(loadCountdown)
 const currentRouteTitle = computed(() => {
   const path = route.path
   if (path === '/') return '总览仪表盘'
-  if (path === '/questions') return '历年真题库'
-  if (path.startsWith('/questions/')) return '真题推导详情'
-  if (path.startsWith('/mistakes')) return '错题周复盘工坊'
+  if (path === '/questions') return '试卷库'
+  if (path.startsWith('/questions/')) return '题目推导详情'
+  if (path.startsWith('/mistakes')) return '错题周复盘'
   if (path.startsWith('/mindmap')) return '知识思维导图'
   if (path.startsWith('/knowledge-tree')) return '考点知识图谱'
   if (path.startsWith('/daily-log')) return '学习日常记'
   if (path.startsWith('/sparks')) return '学科笔记库'
-  return 'Knowledge DB'
+  return '轻灵题库 SpriteDeck'
 })
 </script>

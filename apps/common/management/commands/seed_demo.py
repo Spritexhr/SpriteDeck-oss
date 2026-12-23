@@ -34,7 +34,7 @@ DEMO_PAPER_SEQUENCE = "示例卷一"
 DEMO_MISTAKE_SOURCE_CODE = "demo-mistakes"
 DEMO_MISTAKE_SOURCE_NAME = "原创示例错题本"
 DEMO_MINDMAP_TITLE = "工程数学基础（示例）：核心公式与错题联动导图"
-DEMO_QUESTION_SOURCE = "Knowledge DB 原创示例题"
+DEMO_QUESTION_SOURCE = "轻灵题库 SpriteDeck 原创示例题"
 
 
 def _resolve_target_owner(username: str):
@@ -267,7 +267,7 @@ class Command(BaseCommand):
                 defaults={
                     "name": DEMO_SUBJECT_NAME,
                     "description": (
-                        "Knowledge DB 完全原创、脱敏的数学与工科示例科目，"
+                        "轻灵题库 SpriteDeck 完全原创、脱敏的数学与工科示例科目，"
                         "用于快速体验题库检索、公式渲染、错题复盘与思维导图联动。"
                     ),
                     "order": 900,
@@ -581,7 +581,7 @@ class Command(BaseCommand):
                     "subject": subject,
                     "icon": "🧪",
                     "badge_color": "#2563eb",
-                    "description": "Knowledge DB 原创示例错题本，用于演示错因复盘与思维导图联动。",
+                    "description": "轻灵题库 SpriteDeck 原创示例错题本，用于演示错因复盘与思维导图联动。",
                     "order": 900,
                     "is_active": True,
                 },

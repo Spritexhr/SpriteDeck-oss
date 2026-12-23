@@ -207,7 +207,7 @@
             <div class="w-8 h-8 rounded-full bg-black/[0.04] text-apple-gray-400 mx-auto flex items-center justify-center text-sm font-bold">?</div>
             <p class="text-xs sm:text-sm text-apple-gray-600 font-medium">本题暂未录入标准参考答案与解析</p>
             <p class="text-xs text-apple-gray-400">
-              通过 MCP 按本套试卷录入解析：<code class="font-mono bg-white px-1.5 py-0.5 rounded border border-black/10 text-apple-blue font-semibold">django_set_question_answer(question_id={{ question.id }}{{ question.paper ? `, paper_category='${question.paper.category_name}', paper_sequence='${question.paper.sequence}'` : '' }}, answer='...')</code>
+              {{ edition.missingAnswerPromptPrefix }}<code class="font-mono bg-white px-1.5 py-0.5 rounded border border-black/10 text-apple-blue font-semibold">django_set_question_answer(question_id={{ question.id }}{{ question.paper ? `, paper_category='${question.paper.category_name}', paper_sequence='${question.paper.sequence}'` : '' }}, answer='...')</code>
             </p>
           </div>
         </GlassCard>
@@ -223,6 +223,8 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '@/api/client'
+import { useAuthStore } from '@/stores/auth'
+import { getEditionCopy } from '@/config/edition'
 import type { Question } from '@/types'
 import { paperLabel } from '@/utils/paper'
 import { useImageLightbox } from '@/composables/useImageLightbox'
@@ -235,12 +237,14 @@ import ImagePreviewCard from '@/components/common/ImagePreviewCard.vue'
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
+const edition = computed(() => getEditionCopy(authStore.isSingleUserMode))
 const lightbox = useImageLightbox()
 const loading = ref(true)
 const question = ref<Question | null>(null)
 
 const isFromKnowledgeTree = computed(() => route.query.from === 'tree')
-const backButtonText = computed(() => (isFromKnowledgeTree.value ? '返回考点图谱' : '返回历年真题'))
+const backButtonText = computed(() => (isFromKnowledgeTree.value ? '返回考点图谱' : '返回试卷库'))
 
 function handleBack() {
   if (isFromKnowledgeTree.value) {

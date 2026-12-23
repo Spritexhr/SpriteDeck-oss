@@ -1,119 +1,74 @@
 <template>
-  <div class="max-w-4xl mx-auto space-y-7">
-    <!-- 顶部标题与保存状态 -->
-    <div class="flex items-center justify-between">
-      <div>
-        <h1 class="text-2xl font-bold text-apple-gray-900 tracking-tight font-display">
-          学习日常记
-        </h1>
-        <p class="text-xs sm:text-sm text-apple-gray-600 mt-1">
-          番茄钟专注按科目自动计入每日时长，随笔一框记录
-        </p>
+  <div class="max-w-5xl mx-auto space-y-6">
+    <!-- 顶部双卡并排：完整番茄钟 + 考研阶段累计学习统计 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <div class="lg:col-span-6">
+        <PomodoroWorkbench />
       </div>
 
-      <div class="flex items-center gap-3">
-        <!-- 提示 Toast 消息 -->
-        <transition
-          enter-active-class="transition duration-200 ease-out"
-          enter-from-class="opacity-0 translate-y-1"
-          enter-to-class="opacity-100 translate-y-0"
-          leave-active-class="transition duration-150 ease-in"
-          leave-from-class="opacity-100"
-          leave-to-class="opacity-0"
-        >
-          <div
-            v-if="toastMessage"
-            class="px-3.5 py-1.5 rounded-full text-xs font-semibold shadow-xs flex items-center gap-1.5"
-            :class="toastType === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'"
-          >
-            <span>{{ toastType === 'success' ? '✓' : '✕' }}</span>
-            <span>{{ toastMessage }}</span>
-          </div>
-        </transition>
+      <div class="lg:col-span-6">
+        <GlassCard v-if="stats" padding="md" class="h-full flex flex-col justify-between gap-4">
+          <div class="space-y-4">
+            <div>
+              <p class="text-xs font-semibold text-apple-gray-500 tracking-wide">考研阶段累计学习</p>
+              <p class="mt-1.5 flex items-baseline gap-1.5">
+                <span class="text-4xl sm:text-5xl font-bold font-mono tracking-tight text-apple-gray-900 tabular-nums">
+                  {{ toHours(stats.total_minutes) }}
+                </span>
+                <span class="text-sm font-semibold text-apple-gray-600">小时</span>
+              </p>
+              <p class="mt-1.5 text-xs text-apple-gray-500">
+                <template v-if="stats.first_date">
+                  自 {{ stats.first_date }} 起 · 学习 {{ stats.study_days }} 天 · 日均 {{ toHours(stats.avg_minutes_per_day) }} 小时
+                </template>
+                <template v-else>还没有学习时长记录，完成一轮番茄钟后会自动开始统计</template>
+              </p>
+            </div>
 
-        <button
-          v-if="saveState === 'error'"
-          type="button"
-          class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200"
-          @click="flushSave"
-        >
-          保存失败，点击重试
-        </button>
-        <span
-          v-else-if="saveState === 'saving'"
-          class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-black/[0.04] text-apple-gray-600"
-        >
-          保存中
-        </span>
-        <span
-          v-else-if="saveState === 'saved'"
-          class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"
-        >
-          已保存
-        </span>
+            <dl class="grid grid-cols-3 gap-2.5 text-center">
+              <div class="px-2.5 py-2.5 rounded-xl bg-black/[0.03]">
+                <dt class="text-[11px] text-apple-gray-500">今日</dt>
+                <dd class="text-base font-bold font-mono text-apple-gray-900 tabular-nums mt-0.5">{{ toHours(stats.today_minutes) }}h</dd>
+              </div>
+              <div class="px-2.5 py-2.5 rounded-xl bg-black/[0.03]">
+                <dt class="text-[11px] text-apple-gray-500">本周</dt>
+                <dd class="text-base font-bold font-mono text-apple-gray-900 tabular-nums mt-0.5">{{ toHours(stats.week_minutes) }}h</dd>
+              </div>
+              <div class="px-2.5 py-2.5 rounded-xl bg-black/[0.03]">
+                <dt class="text-[11px] text-apple-gray-500">番茄钟</dt>
+                <dd class="text-base font-bold font-mono text-apple-gray-900 tabular-nums mt-0.5">{{ stats.pomodoro_rounds }} 轮</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div v-if="stageSegments.length" class="space-y-2 pt-1">
+            <div class="flex h-2.5 rounded-full overflow-hidden bg-black/[0.05]" aria-hidden="true">
+              <div
+                v-for="seg in stageSegments"
+                :key="seg.key"
+                :class="seg.color"
+                :style="{ width: `${seg.percent}%` }"
+              />
+            </div>
+            <ul class="flex flex-wrap gap-x-3.5 gap-y-1.5 text-xs">
+              <li v-for="seg in stageSegments" :key="seg.key" class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full shrink-0" :class="seg.color"></span>
+                <span class="font-medium text-apple-gray-700">{{ seg.label }}</span>
+                <span class="font-mono text-apple-gray-500 tabular-nums">{{ toHours(seg.minutes) }}h</span>
+              </li>
+            </ul>
+          </div>
+        </GlassCard>
+        <div v-else class="h-full min-h-[260px] rounded-2xl glass-card animate-pulse"></div>
       </div>
     </div>
 
-    <!-- 考研阶段累计学习统计 -->
-    <GlassCard v-if="stats" padding="md" class="space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <p class="text-xs font-semibold text-apple-gray-500 tracking-wide">考研阶段累计学习</p>
-          <p class="mt-1 flex items-baseline gap-1.5">
-            <span class="text-4xl font-bold font-mono tracking-tight text-apple-gray-900 tabular-nums">
-              {{ toHours(stats.total_minutes) }}
-            </span>
-            <span class="text-sm font-semibold text-apple-gray-600">小时</span>
-          </p>
-          <p class="mt-1 text-xs text-apple-gray-500">
-            <template v-if="stats.first_date">
-              自 {{ stats.first_date }} 起 · 学习 {{ stats.study_days }} 天 · 日均 {{ toHours(stats.avg_minutes_per_day) }} 小时
-            </template>
-            <template v-else>还没有学习时长记录，完成一轮番茄钟后会自动开始统计</template>
-          </p>
-        </div>
-
-        <dl class="grid grid-cols-3 gap-2 text-center shrink-0">
-          <div class="px-3.5 py-2 rounded-xl bg-black/[0.03]">
-            <dt class="text-[11px] text-apple-gray-500">今日</dt>
-            <dd class="text-base font-bold font-mono text-apple-gray-900 tabular-nums">{{ toHours(stats.today_minutes) }}h</dd>
-          </div>
-          <div class="px-3.5 py-2 rounded-xl bg-black/[0.03]">
-            <dt class="text-[11px] text-apple-gray-500">本周</dt>
-            <dd class="text-base font-bold font-mono text-apple-gray-900 tabular-nums">{{ toHours(stats.week_minutes) }}h</dd>
-          </div>
-          <div class="px-3.5 py-2 rounded-xl bg-black/[0.03]">
-            <dt class="text-[11px] text-apple-gray-500">番茄钟</dt>
-            <dd class="text-base font-bold font-mono text-apple-gray-900 tabular-nums">{{ stats.pomodoro_rounds }} 轮</dd>
-          </div>
-        </dl>
-      </div>
-
-      <div v-if="stageSegments.length" class="space-y-2">
-        <div class="flex h-2.5 rounded-full overflow-hidden bg-black/[0.05]" aria-hidden="true">
-          <div
-            v-for="seg in stageSegments"
-            :key="seg.key"
-            :class="seg.color"
-            :style="{ width: `${seg.percent}%` }"
-          />
-        </div>
-        <ul class="flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
-          <li v-for="seg in stageSegments" :key="seg.key" class="flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full" :class="seg.color"></span>
-            <span class="font-medium text-apple-gray-700">{{ seg.label }}</span>
-            <span class="font-mono text-apple-gray-500 tabular-nums">{{ toHours(seg.minutes) }}h</span>
-          </li>
-        </ul>
-      </div>
-    </GlassCard>
-
-    <!-- 极简日常记编辑卡片 (Apple 毛玻璃面板) -->
+    <!-- 极简日常记编辑卡片 -->
     <div ref="editorCardRef">
-      <GlassCard padding="md" class="space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-black/[0.05] pb-3">
-          <div class="flex items-center gap-2.5">
-            <span class="w-2.5 h-2.5 rounded-full bg-apple-blue"></span>
+      <GlassCard padding="md" class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.05] pb-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-apple-blue shrink-0"></span>
             <h2 class="text-base font-bold text-apple-gray-900 tracking-tight">
               {{ isToday ? '今日日常记录' : '指定日期记录' }}
             </h2>
@@ -135,43 +90,80 @@
               </button>
             </div>
           </div>
+
+          <!-- 保存状态与轻量提示（自原重复页头迁入此处） -->
+          <div class="flex items-center gap-2 ml-auto shrink-0">
+            <transition
+              enter-active-class="transition duration-200 ease-out"
+              enter-from-class="opacity-0 translate-y-1"
+              enter-to-class="opacity-100 translate-y-0"
+              leave-active-class="transition duration-150 ease-in"
+              leave-from-class="opacity-100"
+              leave-to-class="opacity-0"
+            >
+              <div
+                v-if="toastMessage"
+                class="px-3 py-1 rounded-full text-xs font-semibold shadow-xs flex items-center gap-1.5"
+                :class="toastType === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'"
+              >
+                <span>{{ toastType === 'success' ? '✓' : '✕' }}</span>
+                <span>{{ toastMessage }}</span>
+              </div>
+            </transition>
+
+            <button
+              v-if="saveState === 'error'"
+              type="button"
+              class="px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 spring-press"
+              @click="flushSave"
+            >
+              保存失败，重试
+            </button>
+            <span
+              v-else-if="saveState === 'saving'"
+              class="px-3 py-1 rounded-full text-xs font-semibold bg-black/[0.04] text-apple-gray-600"
+            >
+              保存中
+            </span>
+            <span
+              v-else-if="saveState === 'saved'"
+              class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"
+            >
+              已保存
+            </span>
+          </div>
         </div>
 
-        <!-- 学习时长只读：只展示当天番茄钟累计，不能手填 -->
-        <div class="bg-black/[0.02] p-3 rounded-xl border border-black/[0.04] space-y-2.5">
-          <div class="flex flex-wrap items-center gap-3">
-            <label class="text-xs sm:text-sm font-semibold text-apple-gray-800 whitespace-nowrap">
-              有效学习时间
-            </label>
-            <div class="flex items-center gap-1.5">
-              <span class="min-w-12 h-8.5 px-2.5 inline-flex items-center justify-center rounded-lg bg-white border border-black/[0.06] text-sm font-mono font-bold text-apple-gray-900 tabular-nums">
-                {{ toHours(dayPomodoro.minutes) }}
-              </span>
-              <span class="text-xs sm:text-sm font-semibold text-apple-gray-600">小时</span>
-            </div>
+        <!-- 紧凑当日番茄钟累计条 -->
+        <div class="bg-black/[0.025] px-3.5 py-2.5 rounded-xl border border-black/[0.04] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="font-semibold text-apple-gray-700">有效学习时间</span>
+            <span class="font-mono font-bold text-sm text-apple-gray-900 tabular-nums">
+              {{ toHours(dayPomodoro.minutes) }}h
+            </span>
             <span
-              class="text-[11px] font-semibold text-apple-red bg-apple-red/10 px-2 py-0.5 rounded-full"
+              class="text-[10px] font-semibold text-apple-red bg-apple-red/10 px-2 py-0.5 rounded-full"
               title="时长只随番茄钟累计，不能手填"
             >
               番茄钟自动统计
             </span>
           </div>
 
-          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
             <template v-if="dayPomodoro.minutes > 0">
-              <span class="text-apple-gray-500">番茄钟 {{ dayPomodoro.rounds }} 轮：</span>
+              <span class="text-apple-gray-500">{{ dayPomodoro.rounds }} 轮：</span>
               <span
                 v-for="item in dayPomodoro.by_subject"
                 :key="item.key"
                 class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-black/[0.06] text-apple-gray-700"
               >
-                <span class="w-1.5 h-1.5 rounded-full" :class="subjectColor(item.key)"></span>
+                <span class="w-1.5 h-1.5 rounded-full" :class="resolveSubjectColorClass(item.key, item.color)"></span>
                 {{ item.label }}
                 <span class="font-mono tabular-nums">{{ formatShort(item.minutes) }}</span>
               </span>
             </template>
             <span v-else class="text-apple-gray-400">
-              这一天还没有完成的番茄钟，每完成一轮会按科目自动记到这里
+              完成一轮番茄钟后自动记到这里
             </span>
           </div>
         </div>
@@ -247,13 +239,16 @@
             <div class="flex items-center gap-2.5 min-w-0">
               <BadgeTag variant="year">{{ log.date }}</BadgeTag>
               <span class="text-xs sm:text-sm text-apple-gray-700 font-semibold font-mono">
-                学习 {{ toHours(log.pomodoro_minutes ?? 0) }}h
+                学习 {{ historyHoursDisplay(log).primary }}h
               </span>
-              <span v-if="log.duration_auto" class="text-[10px] font-semibold text-apple-red bg-apple-red/10 px-1.5 py-0.5 rounded-full">
-                番茄钟
-              </span>
-              <span v-else-if="manualHoursText(log)" class="text-[10px] font-semibold text-apple-gray-600 bg-black/[0.06] px-1.5 py-0.5 rounded-full">
-                手填 {{ manualHoursText(log) }}h
+              <span
+                v-if="historyHoursDisplay(log).badge"
+                class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
+                :class="historyHoursDisplay(log).badgeVariant === 'pomo'
+                  ? 'text-apple-red bg-apple-red/10'
+                  : 'text-apple-gray-600 bg-black/[0.06]'"
+              >
+                {{ historyHoursDisplay(log).badge }}
               </span>
               <span v-if="log.title && !log.title.includes('学习日常记')" class="text-xs text-apple-gray-500 truncate max-w-xs hidden sm:inline">
                 {{ log.title }}
@@ -277,7 +272,7 @@
               :key="item.key"
               class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/[0.03] text-apple-gray-700"
             >
-              <span class="w-1.5 h-1.5 rounded-full" :class="subjectColor(item.key)"></span>
+              <span class="w-1.5 h-1.5 rounded-full" :class="resolveSubjectColorClass(item.key, item.color)"></span>
               {{ item.label }}
               <span class="font-mono tabular-nums">{{ formatShort(item.minutes) }}</span>
             </span>
@@ -308,9 +303,11 @@
 import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { api, buildAuthHeaders } from '@/api/client'
 import type { StudyDailyLog, StudyTimeStats, SubjectMinutes } from '@/types'
+import { resolveSubjectColorClass } from '@/utils/pomodoroSubjects'
 import GlassCard from '@/components/common/GlassCard.vue'
 import BadgeTag from '@/components/common/BadgeTag.vue'
 import FormulaRenderer from '@/components/common/FormulaRenderer.vue'
+import PomodoroWorkbench from '@/components/daily-log/PomodoroWorkbench.vue'
 
 // 本地安全日期格式化 (避免 UTC 时区偏移)
 function getLocalDateString(d: Date = new Date()): string {
@@ -384,19 +381,8 @@ interface DayPomodoro {
 
 const POMODORO_RECORDED_EVENT = 'kdb:pomodoro-recorded'
 const EMPTY_DAY: DayPomodoro = { minutes: 0, rounds: 0, by_subject: [] }
-const SUBJECT_COLORS: Record<string, string> = {
-  math: 'bg-apple-blue',
-  chem: 'bg-apple-orange',
-  english: 'bg-apple-purple',
-  politics: 'bg-apple-red',
-}
-
 const stats = ref<StudyTimeStats | null>(null)
 const dayPomodoro = ref<DayPomodoro>({ ...EMPTY_DAY, by_subject: [] })
-
-function subjectColor(key: string): string {
-  return SUBJECT_COLORS[key] ?? 'bg-apple-gray-300'
-}
 
 function toHours(minutes: number): string {
   return (minutes / 60).toFixed(1)
@@ -415,6 +401,30 @@ function pomodoroOf(log: StudyDailyLog): DayPomodoro {
     rounds: log.pomodoro_rounds ?? 0,
     by_subject: log.pomodoro_by_subject ?? [],
   }
+}
+
+/** 历史卡片时长展示：避免同时出现 “学习 0.0h” 和 “手填 6.0h” */
+function historyHoursDisplay(log: StudyDailyLog): {
+  primary: string
+  badge: string
+  badgeVariant: 'pomo' | 'manual'
+} {
+  const pomoMins = log.pomodoro_minutes ?? 0
+  const manual = manualHoursText(log)
+  if (pomoMins > 0) {
+    if (log.duration_auto) {
+      return { primary: toHours(pomoMins), badge: '番茄钟', badgeVariant: 'pomo' }
+    }
+    return {
+      primary: toHours(pomoMins),
+      badge: manual ? `手填 ${manual}h` : '',
+      badgeVariant: 'manual',
+    }
+  }
+  if (manual) {
+    return { primary: manual, badge: '手填', badgeVariant: 'manual' }
+  }
+  return { primary: '0.0', badge: '', badgeVariant: 'manual' }
 }
 
 /** 手填时长和番茄钟不一致时，返回要标出的小时数 */
@@ -468,7 +478,7 @@ const stageSegments = computed(() => {
     key: item.key as string,
     label: item.label,
     minutes: item.minutes,
-    color: subjectColor(item.key),
+    color: resolveSubjectColorClass(item.key, item.color),
   }))
   if (stats.value.unassigned_minutes > 0) {
     parts.push({

@@ -1,4 +1,4 @@
-# Knowledge DB
+# 轻灵题库 SpriteDeck
 
 **面向理工科与备考学习的自托管智能题库、错题复盘、交互式思维导图与 MCP AI 协作工作台（单用户开源版）。**
 
@@ -8,7 +8,7 @@
 ![Protocol: MCP](https://img.shields.io/badge/Protocol-MCP%20Streamable%20HTTP-0f766e.svg)
 ![Mode: Single--User Self--Hosted](https://img.shields.io/badge/Mode-Single--User%20Self--Hosted-1d4ed8.svg)
 
-> Knowledge DB 保留了完整的学科/试卷/考点/错题数据模型，通过配置层以 **`SINGLE_USER_MODE=true`** 与 **`MAX_USERS=1`** 运行，开箱即服务于个人深度学习。同时内置独立 MCP 服务，让 Cursor、Claude Code、Gemini 等 AI 客户端直接成为你的私域知识库助教。
+> 轻灵题库 SpriteDeck 保留了完整的学科/试卷/考点/错题数据模型，通过配置层以 **`SINGLE_USER_MODE=true`** 与 **`MAX_USERS=1`** 运行，开箱即服务于个人深度学习。同时内置独立 MCP 服务，让 Cursor、Claude Code、Gemini 等 AI 客户端直接成为你的私域知识库助教。
 
 ---
 
@@ -26,7 +26,7 @@
 
 ## 与普通错题本的区别
 
-| 对比维度 | 普通拍照错题本 App | 通用笔记软件 (Notion / Obsidian) | Knowledge DB (本项目) |
+| 对比维度 | 普通拍照错题本 App | 通用笔记软件 (Notion / Obsidian) | 轻灵题库 SpriteDeck (本项目) |
 | :--- | :--- | :--- | :--- |
 | **数据结构** | 以单张图片/文件夹堆叠为主 | 自由文档，需手工维护模板与双链 | 强结构化关系模型（试卷/章节/考点/错题/导图联动） |
 | **公式与化学式** | 识别后常为静态图片或乱码 | 依赖插件配置，导图内公式体验参差 | 前后端全离线 KaTeX / MathJax + `mhchem` 原生渲染 + 裸公式规范化 |
@@ -136,7 +136,7 @@ cd frontend && npm ci && cd ..
 ```json
 {
   "mcpServers": {
-    "knowledge_db": {
+    "spritedeck": {
       "url": "http://127.0.0.1:48084/mcp",
       "headers": {
         "Authorization": "Bearer ${env:MCP_AUTH_TOKEN}"
@@ -149,7 +149,7 @@ cd frontend && npm ci && cd ..
 ### 2. Claude Code
 
 ```bash
-claude mcp add --transport http knowledge_db \
+claude mcp add --transport http spritedeck \
   "http://127.0.0.1:48084/mcp" \
   --header "Authorization: Bearer ${MCP_AUTH_TOKEN}"
 ```

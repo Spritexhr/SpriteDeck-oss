@@ -46,8 +46,10 @@ def create_mcp_server() -> MCPServer:
     """初始化并组装搭载全量业务工具的 Django MCP 服务实例"""
     server = MCPServer(
         name="django_knowledge_db",
+        title="轻灵题库 SpriteDeck",
+        description="轻灵题库 SpriteDeck — 自托管智能题库、错题复盘与思维导图 MCP 服务",
         instructions=(
-            "考研知识库。身份来自连接的 Authorization 头（Cursor 直接配置该头；Gemini 网页端完成 OAuth 后携带 Bearer）。"
+            "轻灵题库 SpriteDeck（智能题库与错题复盘工作台）。身份来自连接的 Authorization 头（Cursor 直接配置该头；Gemini 网页端完成 OAuth 后携带 Bearer）。"
             "不要在参数里传 token、账号或密码。\n"
             "查题用 django_query，看完整字段用 django_get_detail，字段名先用 django_describe_model。\n"
             "录错题用 django_intake_mistake，录真题用 django_intake_exam_paper，改答案用 django_set_question_answer。\n"
