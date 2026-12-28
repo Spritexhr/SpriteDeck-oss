@@ -36,9 +36,9 @@ from apps.mistakes.models import MistakeRecord
 # ==============================================================================
 @require_http_methods(["GET"])
 def api_mindmap_list(request):
-    """获取全部思维导图列表 (包含系统考纲导图与用户自定义导图，按当前用户隔离)"""
+    """获取全部思维导图列表 (个人考纲导图 + 个人自定义导图 + 已插卡带只读导图)"""
     user = request.user if request.user.is_authenticated else None
-    return JsonResponse(list_user_visible_mindmaps(user))
+    return JsonResponse(list_user_visible_mindmaps(user, request=request))
 
 
 # ==============================================================================
@@ -97,9 +97,15 @@ def api_mindmap_tree(request):
 @require_http_methods(["POST"])
 def api_mindmap_save(request, map_id):
     """保存用户自定义思维导图树状数据"""
-    if str(map_id).startswith("system-"):
+    map_id_str = str(map_id)
+    if map_id_str.startswith("crm-"):
         return JsonResponse(
-            {"error": "系统默认全景导图由考纲自动生成，不允许直接覆盖，请点击【另存为我的导图】"},
+            {"error": "卡带中的只读思维导图不允许直接覆盖修改，请先复刻到我的导图后再编辑"},
+            status=400,
+        )
+    if map_id_str.startswith("system-"):
+        return JsonResponse(
+            {"error": "默认全景导图由考纲自动生成，不允许直接覆盖，请点击【另存为我的导图】"},
             status=400,
         )
 
@@ -142,8 +148,14 @@ def api_mindmap_save(request, map_id):
 @require_http_methods(["POST", "DELETE"])
 def api_mindmap_delete(request, map_id):
     """删除思维导图"""
-    if str(map_id).startswith("system-"):
-        return JsonResponse({"error": "系统默认学科导图不可删除"}, status=400)
+    map_id_str = str(map_id)
+    if map_id_str.startswith("crm-"):
+        return JsonResponse(
+            {"error": "卡带中的只读思维导图不可直接删除；如需移除请在卡槽中拔出对应卡带"},
+            status=400,
+        )
+    if map_id_str.startswith("system-"):
+        return JsonResponse({"error": "默认学科大纲导图不可删除"}, status=400)
 
     if not request.user.is_authenticated:
         return JsonResponse({"error": "未登录或登录已过期，请先登录"}, status=401)
@@ -197,9 +209,9 @@ def api_mindmap_link_mistake(request):
         return exc.to_response()
 
     try:
-        kp = KnowledgePoint.objects.get(id=payload.kp_id)
+        kp = KnowledgePoint.objects.get(id=payload.kp_id, chapter__subject__owner=request.user)
     except KnowledgePoint.DoesNotExist:
-        return JsonResponse({"error": "考点不存在"}, status=404)
+        return JsonResponse({"error": "考点不存在或无权操作"}, status=404)
 
     try:
         mistake = MistakeRecord.objects.get(id=payload.mistake_id, user=request.user)

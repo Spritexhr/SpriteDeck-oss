@@ -115,7 +115,7 @@ def register_business_tools(server: MCPServer) -> None:
             "题目图片支持 raw_image（或 raw_image_path，原卷切图）、image（或 diagram_image_path，题干示意图）与 answer_image（或 answer_image_path，答案配图），"
             "均接受 upload://<ticket>/<file_id>（批量切图/ZIP 强烈推荐先调 django_create_upload_session 上传）、data:image/...;base64,...、纯 Base64 或媒体库相对路径。"
             "图片无效或越权时整批回滚且不残留磁盘文件。"
-            "要求当前用户具备 ExamQuestion 的新增权限 (add_examquestion)，且已被管理员授权管辖该学科。"
+            "要求当前用户具备 ExamQuestion 的新增权限 (add_examquestion)，且操作自己的私有学科（超管或存量无主学科授权人员亦可）。"
             "sync_paper 只停用这一张卷里本次没提交的题，不扫该年整个科目。"
         ),
         **tool_meta("录入真题试卷"),
@@ -157,7 +157,6 @@ def register_business_tools(server: MCPServer) -> None:
                     f"paper_id={paper_id}, count={q_count}, sync_paper={sync_paper}"
                 )
 
-                from apps.curriculum.services.subject_permission_service import check_user_subject_permission
                 from apps.questions.paper_assignment import (
                     WORKBOOK_SUBJECT_MESSAGE,
                     find_existing_subject,
@@ -169,11 +168,14 @@ def register_business_tools(server: MCPServer) -> None:
                 try:
                     if is_workbook_subject_name(subject):
                         return dumps({"success": False, "error": WORKBOOK_SUBJECT_MESSAGE})
-                    subject_obj = find_existing_subject(subject)
+                    if user.is_superuser:
+                        subject_obj = find_existing_subject(subject, owner=user) or find_existing_subject(subject)
+                    else:
+                        subject_obj = find_existing_subject(subject, owner=user)
                     if subject_obj is None:
                         return dumps({
                             "success": False,
-                            "error": f"科目「{subject}」不存在，不会新建科目。请先使用已有科目。",
+                            "error": f"科目「{subject}」不存在（或不属于当前用户私有库），不会新建科目。请先使用或创建自己的私有学科。",
                         })
                     category_name, sequence, paper_error = resolve_intake_paper(
                         subject_obj,
@@ -183,8 +185,8 @@ def register_business_tools(server: MCPServer) -> None:
                     )
                     if paper_error:
                         return dumps({"success": False, "error": paper_error})
-                    # Django 统一学科授权中枢校验
-                    is_subj_allowed, subj_perm_err = check_user_subject_permission(user, subject_obj)
+                    # 统一学科归属/授权校验（私有学科所有者直接放行）
+                    is_subj_allowed, subj_perm_err = auth_manager.check_subject_access(user, subject_obj)
                     if not is_subj_allowed:
                         logger.warning(f"学科授权拦截: user={user.username}, subject={subject_obj.name}, err={subj_perm_err}")
                         return dumps({"success": False, "error": subj_perm_err})
@@ -198,6 +200,7 @@ def register_business_tools(server: MCPServer) -> None:
                             row["year"] = year
                         payload.append(row)
 
+                    target_owner = subject_obj.owner if subject_obj.owner_id else user
                     res = upsert_exam_questions(
                         payload,
                         target_year=year,
@@ -208,6 +211,7 @@ def register_business_tools(server: MCPServer) -> None:
                         paper_category=category_name,
                         paper_sequence=sequence,
                         create_missing_chapter=bool(create_missing_chapter),
+                        owner=target_owner,
                     )
                     logger.info(
                         "<== [TOOL SUCCESS] django_intake_exam_paper: "
@@ -325,7 +329,6 @@ def register_business_tools(server: MCPServer) -> None:
                 if not allowed:
                     return make_perm_error(perm_msg)
 
-                from apps.curriculum.services.subject_permission_service import check_user_subject_permission
                 from apps.questions.paper_assignment import (
                     WORKBOOK_SUBJECT_MESSAGE,
                     find_existing_subject,
@@ -339,14 +342,22 @@ def register_business_tools(server: MCPServer) -> None:
                 if subject and is_workbook_subject_name(subject):
                     return dumps({"success": False, "error": WORKBOOK_SUBJECT_MESSAGE})
                 if subject:
-                    subject_obj = find_existing_subject(subject)
+                    if user.is_superuser:
+                        subject_obj = find_existing_subject(subject, owner=user) or find_existing_subject(subject)
+                    else:
+                        subject_obj = find_existing_subject(subject, owner=user)
                     if subject_obj is None and not question_id:
                         return dumps({
                             "success": False,
-                            "error": f"科目「{subject}」不存在，不会新建科目。",
+                            "error": f"科目「{subject}」不存在（或不属于当前用户私有库），不会新建科目。",
                         })
                 elif question_id and not user.is_superuser:
                     existing = ExamQuestion.objects.filter(pk=question_id).select_related("subject").first()
+                    if existing and existing.owner_id != user.id:
+                        return dumps({
+                            "success": False,
+                            "error": f"【安全越权拦截】用户 '{user.username}' 无权修改他人私有题目 (ID: {question_id})。",
+                        })
                     subject_obj = existing.subject if existing else None
 
                 # 按题号或批量答案定位时必须点名这一张卷。question_id 已经唯一，不必再传卷。
@@ -357,10 +368,11 @@ def register_business_tools(server: MCPServer) -> None:
                         return dumps({"success": False, "error": f"{paper_error}{catalog}"})
 
                 if subject_obj is not None and not user.is_superuser:
-                    is_subj_allowed, subj_err = check_user_subject_permission(user, subject_obj)
+                    is_subj_allowed, subj_err = auth_manager.check_subject_access(user, subject_obj)
                     if not is_subj_allowed:
                         return dumps({"success": False, "error": subj_err})
 
+                target_owner = subject_obj.owner if (subject_obj and subject_obj.owner_id) else user
                 try:
                     result = set_exam_answers(
                         subject=subject_obj,
@@ -378,6 +390,7 @@ def register_business_tools(server: MCPServer) -> None:
                         paper_category=(paper_category or "").strip() or None,
                         paper_sequence=str(paper_sequence).strip() if paper_sequence not in (None, "") else None,
                         user=user,
+                        owner=target_owner,
                     )
                 except ExamWriteError as exc:
                     return dumps({"success": False, "error": str(exc)})

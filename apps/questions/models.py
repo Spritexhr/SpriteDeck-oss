@@ -2,6 +2,7 @@
 """
 真题与经典考题模型 (ExamQuestion)
 """
+import uuid
 from django.conf import settings
 from django.db import models
 from apps.curriculum.models import Subject, Chapter, KnowledgePoint
@@ -10,6 +11,22 @@ from apps.curriculum.models import Subject, Chapter, KnowledgePoint
 class ExamPaperCategory(models.Model):
     """科目下的试卷类别。练习册名放在这里，不新建 Subject。"""
 
+    uid = models.UUIDField(
+        "全局稳定标识",
+        default=uuid.uuid4,
+        unique=True,
+        editable=False,
+        db_index=True,
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="owned_paper_categories",
+        verbose_name="所属用户",
+        db_index=True,
+    )
     subject = models.ForeignKey(
         Subject,
         on_delete=models.CASCADE,
@@ -21,6 +38,12 @@ class ExamPaperCategory(models.Model):
         max_length=100,
         help_text="如: 政治真题、2027肖秀荣8套模拟卷",
     )
+    is_hidden_in_workspace = models.BooleanField(
+        "在工作台收纳隐藏",
+        default=False,
+        db_index=True,
+        help_text="作者收纳自己暂不刷的旧卷类别，降低索引负担，不影响已发布卡带",
+    )
     created_at = models.DateTimeField("创建时间", auto_now_add=True)
     updated_at = models.DateTimeField("更新时间", auto_now=True)
 
@@ -31,6 +54,17 @@ class ExamPaperCategory(models.Model):
         ordering = ["subject", "id"]
         unique_together = [("subject", "name")]
 
+    def save(self, *args, **kwargs):
+        if self.owner_id is None and self.subject_id:
+            subj_owner_id = getattr(self.subject, "owner_id", None)
+            if subj_owner_id is not None:
+                self.owner_id = subj_owner_id
+                if kwargs.get("update_fields") is not None:
+                    uf = set(kwargs["update_fields"])
+                    uf.add("owner")
+                    kwargs["update_fields"] = list(uf)
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.subject.name} / {self.name}"
 
@@ -38,6 +72,31 @@ class ExamPaperCategory(models.Model):
 class ExamPaper(models.Model):
     """一张卷。政治真题的卷次是年份，肖8的卷次是第一套到第八套。"""
 
+    uid = models.UUIDField(
+        "全局稳定标识",
+        default=uuid.uuid4,
+        unique=True,
+        editable=False,
+        db_index=True,
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="owned_papers",
+        verbose_name="所属用户",
+        db_index=True,
+    )
+    forked_from_release = models.ForeignKey(
+        "cartridges.CartridgeRelease",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="forked_papers",
+        verbose_name="复刻来源卡带版本",
+    )
+    forked_from_uid = models.UUIDField("复刻来源 UID", null=True, blank=True, db_index=True)
     category = models.ForeignKey(
         ExamPaperCategory,
         on_delete=models.CASCADE,
@@ -59,12 +118,49 @@ class ExamPaper(models.Model):
         ordering = ["category", "sequence", "id"]
         unique_together = [("category", "sequence")]
 
+    def save(self, *args, **kwargs):
+        if self.owner_id is None and self.category_id:
+            cat_owner_id = getattr(self.category, "owner_id", None)
+            if cat_owner_id is not None:
+                self.owner_id = cat_owner_id
+                if kwargs.get("update_fields") is not None:
+                    uf = set(kwargs["update_fields"])
+                    uf.add("owner")
+                    kwargs["update_fields"] = list(uf)
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.category.name} / {self.sequence}"
 
 
 class ExamQuestion(models.Model):
     """真题与经典题目模型 (针对考研及化工原理等工科专业课深度优化)"""
+    uid = models.UUIDField(
+        "全局稳定标识",
+        default=uuid.uuid4,
+        unique=True,
+        editable=False,
+        db_index=True,
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="owned_questions",
+        verbose_name="所属用户",
+        db_index=True,
+        help_text="题目归属用户，保存时默认对齐所属科目或试卷归属人",
+    )
+    forked_from_release = models.ForeignKey(
+        "cartridges.CartridgeRelease",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="forked_questions",
+        verbose_name="复刻来源卡带版本",
+    )
+    forked_from_uid = models.UUIDField("复刻来源 UID", null=True, blank=True, db_index=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -303,6 +399,18 @@ class ExamQuestion(models.Model):
         return self.truncation_type in ("TOP", "BOTH")
 
     def save(self, *args, **kwargs):
+        if self.owner_id is None:
+            resolved_owner_id = None
+            if self.subject_id:
+                resolved_owner_id = getattr(self.subject, "owner_id", None)
+            if resolved_owner_id is None and self.paper_id:
+                resolved_owner_id = getattr(self.paper, "owner_id", None)
+            if resolved_owner_id is not None:
+                self.owner_id = resolved_owner_id
+                if kwargs.get("update_fields") is not None:
+                    uf = set(kwargs["update_fields"])
+                    uf.add("owner")
+                    kwargs["update_fields"] = list(uf)
         super().save(*args, **kwargs)
 
     def content_preview(self):

@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
-"""回收站后台。只读查看批次，并提供整批恢复。永久清除沿用后台默认删除动作。"""
+"""通用后台管理：精简二元用户管理（取消 Group/细粒度权限双栏选择器）与只读回收站。"""
 import json
 
 from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
-from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
+from django.utils.html import format_html
 
 from apps.common.models import RecycleBatch, RecycleItem
 from apps.common.services.recycle_service import RecycleError, restore_batch
@@ -16,6 +18,12 @@ from apps.common.services.single_user_service import (
 
 User = get_user_model()
 
+# 取消 Django 默认 Group 入口（系统已精简为超级管理员 / 普通用户二元模型）
+try:
+    admin.site.unregister(Group)
+except admin.sites.NotRegistered:
+    pass
+
 try:
     admin.site.unregister(User)
 except admin.sites.NotRegistered:
@@ -23,8 +31,35 @@ except admin.sites.NotRegistered:
 
 
 @admin.register(User)
-class SingleUserAdmin(DjangoUserAdmin):
-    """遵守 SINGLE_USER_MODE 与 MAX_USERS 约束的用户管理后台"""
+class SimpleUserAdmin(BaseUserAdmin):
+    """精简版用户管理：去除繁琐的组与逐项权限双栏选择器，仅保留超级管理员/普通用户二元状态。"""
+
+    list_display = ("username", "role_badge", "email", "is_active", "is_staff", "last_login", "date_joined")
+    list_filter = ("is_superuser", "is_active", "is_staff")
+    search_fields = ("username", "email")
+    ordering = ("-is_superuser", "id")
+
+    fieldsets = (
+        ("账号信息", {"fields": ("username", "password", "email")}),
+        (
+            "角色与状态（二元模型：超级管理员 / 普通用户）",
+            {
+                "fields": ("is_active", "is_superuser", "is_staff"),
+                "description": "普通用户无需配置用户组或权限清单，勾选「工作人员状态」即可登录 Admin 后台管理个人数据。",
+            },
+        ),
+        ("重要时间", {"fields": ("last_login", "date_joined"), "classes": ("collapse",)}),
+    )
+
+    @admin.display(description="角色", ordering="is_superuser")
+    def role_badge(self, obj):
+        if obj.is_superuser:
+            return format_html(
+                '<span class="badge" style="background:#7c3aed; color:#fff; font-weight:600;">超级管理员</span>'
+            )
+        return format_html(
+            '<span class="badge" style="background:#0284c7; color:#fff; font-weight:600;">普通用户</span>'
+        )
 
     def has_module_permission(self, request):
         if is_single_user_mode():

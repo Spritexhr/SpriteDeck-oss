@@ -10,7 +10,7 @@
    - **连接头鉴权**：Cursor 在 `mcp.json` 的 `headers` 里放 `Authorization`。不要把 token 或密码放进工具参数或 URL；
    - **不能带请求头的客户端**：才使用 `django_auth_login`。登录成功后凭证只留在会话里，返回结果不含 token。Gemini 每次调用都是新连接，不能靠这次登录，要走下方 OAuth；
    - **未认证强拦截**：HTTP 上没有有效凭证时返回 `401`，并在 `WWW-Authenticate` 里给出 OAuth 发现地址。工具层仍返回 `AUTHENTICATION_REQUIRED`，杜绝匿名公网提权；
-   - **权限同 Django 用户**：系统细粒度绑定对应 Django 用户的权限（`is_superuser`、`view_*`、`add_*`、`change_*`、`delete_*`）。
+   - **权限模型（二元模型 + 行级归属隔离）**：管理员 (`is_superuser=True`) 拥有全站权限；普通用户开箱即可访问 `USER_BUSINESS_MODELS` 业务与卡带模型（无需配置 Django Group），并由查询/变更工具强制执行 `owner=user` / `user=user` 行级隔离。
 2. **高内聚低耦合模块化架构 (Decoupled Layered Architecture)**：
    - 服务端已完成深度解耦重构，杜绝单文件巨型耦合：
      ```text
@@ -72,6 +72,11 @@
 | **`django_get_db_stats`** | `token` (可选) | 一次性获取全库考题分布、错题掌握星级、思维导图概况与复习打卡看板数据。 | 登录用户 (自动按权限展示) |
 | **`django_mindmap_get`** | `map_id`, `subject`, `compact=True`, `node_id`, `token` (可选) | 【思维导图调阅】获取全景考纲或专题导图的树状脉络结构。 | `curriculum.view_mindmap` |
 | **`django_mindmap_manage`** | `action`, `map_id`, `title`, `subject`, `structure_data`, `kp_id`, `mistake_id`, ..., `token` (可选) | 【思维导图治理】导图的新建、结构更新持久化、删除及节点错题关联绑定。 | `add/change/delete_mindmap` |
+| **`django_cartridge_list`** | `view`, `subject_tag`, `content_type`, `search`, `identifier`, `share_code` | 【卡带浏览】查询个人卡带盒、卡带广场、我制作的卡带、详情目录与有效分享口令。 | 登录用户（行级隔离） |
+| **`django_cartridge_manage`** | `action`, `cartridge_id`, `title`, `recipe_items`, `version`, `archive_ref`, `profile`, `mode` | 【卡带制作与离线包】创建/编辑/发版/删除卡带、口令管理，以及 `.spritedeck` 离线包 `inspect_archive`、`import_archive`、`export_archive`（返回短期票据 `download_path`）。 | 登录用户（作者/授权边界） |
+| **`django_cartridge_slot`** | `action`, `slot_id`, `cartridge_id`, `share_code`, `is_mounted`, `item_type`, `item_id` | 【卡带插拔与复刻】安装、兑换、挂载/卸载、升级版本以及将卡带内容复刻至个人库。 | 登录用户（行级隔离） |
+
+> 注：OSS 版通过精简纯 Python 模块 `mcp_server/lecture_export.py` 提供 `GET /exports/{export_id}/{filename}` 短期票据下载（仅允许 `.spritedeck` 离线包，不含 Pandoc 与服务端 `.docx` 讲义导出）；OAuth 2.1 默认白名单已支持 Gemini、ChatGPT、Grok 与 Cursor 官方回调。
 
 ### 图片上传工作流（全入口统一支持 + 零 Token 推荐通道）
 

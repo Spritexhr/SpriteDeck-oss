@@ -4,28 +4,28 @@
     <div
       v-if="open"
       @click="emit('close')"
-      class="fixed inset-0 bg-black/20 backdrop-blur-xs z-25 sm:hidden"
+      class="fixed inset-0 bg-ink-primary/25 dark:bg-black/45 z-25 sm:hidden"
     ></div>
   </transition>
 
-  <!-- 右侧板块错题复盘与动态挂接抽屉，盖在画布上，不压住顶栏 -->
+  <!-- 右侧板块错题复盘与动态挂接抽屉（Claude Warm Paper 亮暗双模） -->
   <transition name="apple-drawer">
     <div
       v-if="open"
-      class="absolute inset-y-0 right-0 w-full sm:w-[480px] md:w-[540px] lg:w-[600px] bg-white/95 backdrop-blur-apple-deep border-l border-black/[0.08] shadow-apple-modal z-30 flex flex-col overflow-hidden"
+      class="absolute inset-y-0 right-0 w-full sm:w-[480px] md:w-[540px] lg:w-[600px] bg-surface-card dark:bg-dark-surface-card border-l border-border-subtle dark:border-dark-border-subtle shadow-overlay-light dark:shadow-overlay-dark z-30 flex flex-col overflow-hidden"
     >
-      <!-- 抽屉头部 (Apple Blur Header) -->
-      <div class="p-4 sm:p-5 border-b border-black/[0.06] bg-apple-gray-50 shrink-0">
+      <!-- 抽屉头部 -->
+      <div class="p-4 sm:p-5 border-b border-border-subtle dark:border-dark-border-subtle bg-surface-canvas dark:bg-dark-surface-sidebar shrink-0">
         <div class="flex items-start justify-between gap-3">
-          <div class="space-y-1 min-w-0">
-            <div class="flex items-center gap-1.5 text-xs text-apple-gray-500 font-medium truncate">
+          <div class="space-y-1.5 min-w-0">
+            <div class="flex items-center gap-1.5 text-xs text-ink-muted dark:text-dark-ink-muted truncate">
               <span class="truncate">{{ currentMapTitle }}</span>
-              <span class="text-apple-gray-300">/</span>
-              <span class="px-2 py-0.5 rounded-md bg-apple-blue/10 text-apple-blue font-bold text-[10px] shrink-0">
+              <span>/</span>
+              <span class="px-2 py-0.5 rounded-md bg-surface-inset dark:bg-dark-surface-inset text-ink-secondary dark:text-dark-ink-secondary border border-border-subtle dark:border-dark-border-subtle font-medium shrink-0">
                 {{ selectedNodeData?.node_type === 'knowledge_point' ? '考点板块' : '自定义板块' }}
               </span>
             </div>
-            <h2 class="text-base sm:text-lg font-bold text-apple-gray-900 tracking-tight leading-snug break-words">
+            <h2 class="font-serif text-lg sm:text-xl font-medium text-ink-primary dark:text-dark-ink-primary tracking-tight leading-snug break-words">
               <FormulaRenderer
                 :content="selectedNodeData?.raw_text || selectedNodeData?.text || '板块详情'"
                 :auto-normalize-bare-math="true"
@@ -36,27 +36,27 @@
           <button
             type="button"
             @click="emit('close')"
-            class="w-7 h-7 rounded-full bg-black/[0.04] hover:bg-black/[0.08] text-apple-gray-500 hover:text-apple-gray-900 flex items-center justify-center transition-colors spring-press shrink-0"
+            class="w-7 h-7 rounded-lg hover:bg-surface-inset dark:hover:bg-dark-surface-inset text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary flex items-center justify-center transition-colors spring-press shrink-0"
             title="关闭抽屉"
+            aria-label="关闭抽屉"
           >
-            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <X class="w-4 h-4" :stroke-width="1.75" aria-hidden="true" />
           </button>
         </div>
 
         <!-- 考点星级与考频 (若绑定了考点) -->
         <div
           v-if="drawerNodeDetail?.node_info.importance"
-          class="flex items-center gap-2.5 mt-3 pt-2 border-t border-black/[0.04] text-xs"
+          class="flex items-center gap-2 mt-3 pt-3 border-t border-border-subtle dark:border-dark-border-subtle text-xs"
         >
-          <span class="inline-flex items-center gap-1 text-amber-600 font-semibold font-mono bg-amber-500/10 px-2 py-0.5 rounded-md">
-            <svg class="w-3 h-3 text-amber-500 fill-amber-500" viewBox="0 0 20 20">
-              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-            </svg>
+          <span class="inline-flex items-center gap-1 text-status-draft-text dark:text-dark-status-draft-text font-medium font-mono bg-status-draft-bg dark:bg-dark-status-draft-bg border border-status-draft-border dark:border-dark-status-draft-border px-2 py-0.5 rounded-md tabular-nums">
+            <Star class="w-3 h-3 fill-current" :stroke-width="1.5" aria-hidden="true" />
             重要度 {{ drawerNodeDetail.node_info.importance }}
           </span>
-          <span v-if="drawerNodeDetail.node_info.frequency" class="px-2 py-0.5 rounded-md bg-apple-blue/10 text-apple-blue font-mono font-semibold">
+          <span
+            v-if="drawerNodeDetail.node_info.frequency"
+            class="px-2 py-0.5 rounded-md bg-surface-inset dark:bg-dark-surface-inset text-ink-secondary dark:text-dark-ink-secondary border border-border-subtle dark:border-dark-border-subtle font-mono font-medium tabular-nums"
+          >
             {{ drawerNodeDetail.node_info.frequency }} 次真题
           </span>
         </div>
@@ -65,61 +65,59 @@
       <!-- 抽屉主体 -->
       <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
         <div v-if="loading" class="py-16 flex flex-col items-center justify-center gap-3">
-          <div class="w-7 h-7 rounded-full border-2 border-apple-blue border-t-transparent animate-spin"></div>
-          <span class="text-xs text-apple-gray-500">正在调阅板块错题与核心公式推导...</span>
+          <div class="w-6 h-6 rounded-full border-2 border-accent dark:border-accent-dark border-t-transparent animate-spin"></div>
+          <span class="text-xs text-ink-secondary dark:text-dark-ink-secondary">正在调阅板块错题与核心公式推导...</span>
         </div>
 
         <template v-else-if="drawerNodeDetail">
           <!-- 考点公式推导 -->
           <div
             v-if="drawerNodeDetail.node_info.core_formulas"
-            class="p-4 rounded-2xl bg-apple-blue/[0.03] border border-apple-blue/15 space-y-2"
+            class="p-4 rounded-xl bg-surface-canvas dark:bg-dark-surface-inset border border-border-subtle dark:border-dark-border-subtle space-y-2"
           >
-            <div class="text-xs font-bold text-apple-gray-900 flex items-center gap-1.5">
-              <svg class="w-4 h-4 text-apple-blue" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4.745 3A23.933 23.933 0 003 12c0 3.183.62 6.22 1.745 9M19.5 3c.967 2.78 1.5 5.817 1.5 9s-.533 6.22-1.5 9M8.25 8.25l.412 1.648a3.75 3.75 0 003.676 2.852h0a3.75 3.75 0 003.676-2.852l.412-1.648" />
-              </svg>
+            <div class="text-xs font-semibold text-ink-primary dark:text-dark-ink-primary flex items-center gap-1.5">
+              <Sigma class="w-4 h-4 text-ink-secondary dark:text-dark-ink-secondary" :stroke-width="1.5" aria-hidden="true" />
               <span>核心公式与必背结论</span>
             </div>
-            <FormulaRenderer :content="drawerNodeDetail.node_info.core_formulas" />
+            <div class="text-sm text-ink-primary dark:text-dark-ink-primary">
+              <FormulaRenderer :content="drawerNodeDetail.node_info.core_formulas" />
+            </div>
           </div>
 
-          <!-- 出题人风格避坑 -->
+          <!-- 出题人风格避坑（Claude 陶土左竖线引文风格） -->
           <div
             v-if="drawerNodeDetail.node_info.examiner_style"
-            class="p-4 rounded-2xl bg-amber-500/[0.06] border border-amber-500/20 space-y-1.5"
+            class="p-4 rounded-xl bg-accent-subtle/60 dark:bg-accent-dark-subtle/50 border border-border-subtle dark:border-dark-border-subtle border-l-2 border-l-accent dark:border-l-accent-dark space-y-1.5"
           >
-            <div class="text-xs font-bold text-amber-800 flex items-center gap-1.5">
-              <svg class="w-4 h-4 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-              </svg>
+            <div class="text-xs font-semibold text-accent dark:text-accent-dark flex items-center gap-1.5">
+              <AlertTriangle class="w-3.5 h-3.5 shrink-0" :stroke-width="1.5" aria-hidden="true" />
               <span>出题人风格与避坑要诀</span>
             </div>
-            <div class="text-xs sm:text-sm text-apple-gray-800 leading-relaxed">
+            <div class="text-xs sm:text-sm text-ink-primary dark:text-dark-ink-primary leading-relaxed">
               <FormulaRenderer :content="drawerNodeDetail.node_info.examiner_style" />
             </div>
           </div>
 
           <!-- 错题关联概况与「+ 连接错题」 -->
-          <div class="flex items-center justify-between pt-1">
-            <div class="flex items-center gap-2">
-              <span class="font-bold text-sm text-apple-gray-900 tracking-tight">本板块挂接错题</span>
+          <div class="flex items-center justify-between pt-2 gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="font-semibold text-sm text-ink-primary dark:text-dark-ink-primary tracking-tight">本板块挂接错题</span>
               <span
-                class="px-2 py-0.5 rounded-full text-xs font-mono font-semibold"
-                :class="drawerNodeDetail.unresolved_count > 0 ? 'bg-rose-500/10 text-rose-600' : 'bg-emerald-500/10 text-emerald-600'"
+                class="px-2 py-0.5 rounded-md text-xs font-mono font-medium tabular-nums shrink-0"
+                :class="drawerNodeDetail.unresolved_count > 0
+                  ? 'bg-accent-subtle dark:bg-accent-dark-subtle text-accent dark:text-accent-dark'
+                  : 'bg-status-mounted-bg dark:bg-dark-status-mounted-bg text-status-mounted-text dark:text-dark-status-mounted-text'"
               >
-                {{ drawerNodeDetail.total }} 道 ({{ drawerNodeDetail.unresolved_count }} 题待攻克)
+                {{ drawerNodeDetail.total }} 道 · {{ drawerNodeDetail.unresolved_count }} 待攻克
               </span>
             </div>
 
             <button
               type="button"
               @click="emit('open-link-modal')"
-              class="px-2.5 py-1 rounded-xl bg-apple-blue text-white hover:bg-apple-blue-hover text-xs font-semibold transition-all shadow-apple-sm spring-press flex items-center gap-1"
+              class="px-3 py-1.5 rounded-lg bg-ink-primary hover:bg-btn-primary-hover text-surface-canvas dark:bg-dark-ink-primary dark:hover:bg-dark-btn-primary-hover dark:text-dark-surface-sidebar text-xs font-medium transition-colors spring-press flex items-center gap-1 shrink-0"
             >
-              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-              </svg>
+              <Plus class="w-3.5 h-3.5" :stroke-width="1.75" aria-hidden="true" />
               <span>连接错题</span>
             </button>
           </div>
@@ -127,15 +125,13 @@
           <!-- 暂无错题状态 -->
           <div
             v-if="drawerNodeDetail.mistakes.length === 0"
-            class="p-8 text-center rounded-2xl bg-black/[0.02] border border-dashed border-black/[0.08] space-y-2"
+            class="p-8 text-center rounded-xl bg-surface-canvas/60 dark:bg-dark-surface-canvas/40 border border-dashed border-border-strong dark:border-dark-border-strong space-y-2"
           >
-            <div class="w-10 h-10 mx-auto rounded-full bg-black/[0.04] flex items-center justify-center text-apple-gray-400">
-              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
-              </svg>
+            <div class="w-9 h-9 mx-auto rounded-lg bg-surface-inset dark:bg-dark-surface-inset flex items-center justify-center text-ink-secondary dark:text-dark-ink-secondary">
+              <BookOpen class="w-4 h-4" :stroke-width="1.5" aria-hidden="true" />
             </div>
-            <p class="text-xs sm:text-sm font-semibold text-apple-gray-800">当前板块暂无挂接错题</p>
-            <p class="text-xs text-apple-gray-500">点击右上角“连接错题”，把相关错题归纳至本板块</p>
+            <p class="text-sm font-medium text-ink-primary dark:text-dark-ink-primary">当前板块暂无挂接错题</p>
+            <p class="text-xs text-ink-muted dark:text-dark-ink-muted">点击右上角“连接错题”，把相关错题归纳至本板块</p>
           </div>
 
           <!-- 错题卡片列表 -->
@@ -143,103 +139,103 @@
             <div
               v-for="m in drawerNodeDetail.mistakes"
               :key="m.id"
-              class="p-4 rounded-2xl bg-white border transition-all space-y-3 shadow-apple-sm hover:shadow-apple-card"
-              :class="m.is_resolved ? 'border-emerald-500/20 bg-emerald-500/[0.02]' : 'border-black/[0.06] hover:border-black/[0.12]'"
+              class="p-4 rounded-xl border transition-colors space-y-3"
+              :class="m.is_resolved
+                ? 'border-status-mounted-border dark:border-dark-status-mounted-border bg-status-mounted-bg/50 dark:bg-dark-status-mounted-bg'
+                : 'bg-surface-card dark:bg-dark-surface-card border-border-subtle dark:border-dark-border-subtle hover:border-border-strong dark:hover:border-dark-border-strong'"
             >
-              <div class="flex items-center justify-between gap-2 border-b border-black/[0.04] pb-2 text-xs">
+              <div class="flex items-center justify-between gap-2 border-b border-border-subtle dark:border-dark-border-subtle pb-2.5 text-xs">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <span
-                    class="px-2 py-0.5 rounded-md font-semibold font-mono text-[11px]"
+                    class="px-2 py-0.5 rounded-md font-medium font-mono text-xs"
                     :class="getMasteryBadgeClass(m.mastery_level)"
                   >
-                    {{ m.mastery_level_display }}
+                    {{ stripLeadingEmoji(m.mastery_level_display) }}
                   </span>
-                  <span class="px-2 py-0.5 rounded-md bg-black/[0.04] text-apple-gray-700 font-medium text-[11px]">
-                    {{ m.error_reason_type_display }}
+                  <span class="px-2 py-0.5 rounded-md bg-surface-inset dark:bg-dark-surface-inset text-ink-secondary dark:text-dark-ink-secondary font-medium text-xs">
+                    {{ stripLeadingEmoji(m.error_reason_type_display) }}
                   </span>
-                  <span v-if="paperLabel(m.question)" class="px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-700 font-medium text-[11px]">
+                  <span
+                    v-if="paperLabel(m.question)"
+                    class="px-2 py-0.5 rounded-md bg-surface-inset dark:bg-dark-surface-inset text-ink-secondary dark:text-dark-ink-secondary border border-border-subtle dark:border-dark-border-subtle font-medium text-xs"
+                  >
                     {{ paperLabel(m.question) }}
                   </span>
-                  <span v-if="m.is_starred" class="inline-flex items-center gap-0.5 text-amber-500 font-bold text-[11px]">
-                    <svg class="w-3 h-3 fill-amber-500" viewBox="0 0 20 20">
-                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                    </svg>
+                  <span v-if="m.is_starred" class="inline-flex items-center gap-0.5 text-status-draft-text dark:text-dark-status-draft-text font-medium text-xs">
+                    <Star class="w-3 h-3 fill-current" :stroke-width="1.5" aria-hidden="true" />
                     重点
                   </span>
-                  <span v-if="m.is_resolved" class="inline-flex items-center gap-0.5 text-emerald-600 font-bold text-[11px]">
-                    <svg class="w-3 h-3 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                    </svg>
+                  <span v-if="m.is_resolved" class="inline-flex items-center gap-0.5 text-status-mounted-text dark:text-dark-status-mounted-text font-medium text-xs">
+                    <Check class="w-3 h-3" :stroke-width="2" aria-hidden="true" />
                     已攻克
                   </span>
                 </div>
 
-                <span class="text-[11px] text-apple-gray-400 font-mono">
-                  做错 {{ m.error_count }} 次 · 复习 {{ m.review_count }} 次
+                <span class="text-xs text-ink-muted dark:text-dark-ink-muted font-mono tabular-nums shrink-0">
+                  错 {{ m.error_count }} · 复 {{ m.review_count }}
                 </span>
               </div>
 
               <!-- 题干 -->
-              <div class="text-xs sm:text-sm text-apple-gray-800 leading-relaxed max-h-48 overflow-y-auto pr-1">
+              <div class="text-xs sm:text-sm text-ink-primary dark:text-dark-ink-primary leading-relaxed max-h-48 overflow-y-auto pr-1">
                 <FormulaRenderer :content="getMistakeContent(m)" />
               </div>
 
               <!-- 错误复盘与避坑心得 -->
               <div
                 v-if="m.my_mistake_detail || m.takeaway_notes"
-                class="p-3 rounded-xl bg-amber-500/[0.05] border border-amber-500/15 space-y-1.5 text-xs text-apple-gray-800"
+                class="p-3 rounded-lg bg-surface-canvas dark:bg-dark-surface-inset border border-border-subtle dark:border-dark-border-subtle border-l-2 border-l-accent dark:border-l-accent-dark space-y-2 text-xs text-ink-primary dark:text-dark-ink-primary"
               >
                 <div v-if="m.my_mistake_detail">
-                  <span class="font-bold text-amber-800">思路复盘：</span>
+                  <span class="font-semibold text-status-draft-text dark:text-dark-status-draft-text">思路复盘：</span>
                   <FormulaRenderer :content="m.my_mistake_detail" />
                 </div>
-                <div v-if="m.takeaway_notes" class="pt-1 border-t border-amber-500/10">
-                  <span class="font-bold text-emerald-800">避坑要诀：</span>
+                <div v-if="m.takeaway_notes" class="pt-1.5 border-t border-border-subtle dark:border-dark-border-subtle">
+                  <span class="font-semibold text-status-mounted-text dark:text-dark-status-mounted-text">避坑要诀：</span>
                   <FormulaRenderer :content="m.takeaway_notes" />
                 </div>
               </div>
 
               <!-- 操作栏 -->
-              <div class="flex items-center justify-between pt-1 border-t border-black/[0.04] text-xs">
-                <div class="flex items-center gap-1.5 flex-wrap">
+              <div class="flex items-center justify-between pt-2 border-t border-border-subtle dark:border-dark-border-subtle text-xs gap-2">
+                <div class="flex items-center gap-1 flex-wrap">
                   <router-link
                     :to="m.question?.id ? `/questions/${m.question.id}` : `/mistakes/${m.id}`"
                     target="_blank"
-                    class="px-2.5 py-1 rounded-lg bg-apple-blue/10 hover:bg-apple-blue/20 text-apple-blue font-semibold spring-press flex items-center gap-1"
+                    class="px-2.5 py-1 rounded-md bg-surface-inset dark:bg-dark-surface-inset hover:bg-border-subtle dark:hover:bg-dark-border-strong/50 text-ink-primary dark:text-dark-ink-primary font-medium spring-press inline-flex items-center gap-1 transition-colors"
                     title="在新标签页中打开题目进行做题练习"
                   >
                     <span>{{ m.question?.id ? '做真题' : '看错题' }}</span>
-                    <span class="text-[10px]">↗</span>
+                    <ArrowUpRight class="w-3 h-3 text-ink-muted dark:text-dark-ink-muted" :stroke-width="1.5" aria-hidden="true" />
                   </router-link>
                   <button
                     type="button"
                     @click="emit('review-mistake', m)"
-                    class="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 font-semibold spring-press flex items-center gap-1"
+                    class="px-2.5 py-1 rounded-md bg-status-mounted-bg dark:bg-dark-status-mounted-bg hover:opacity-85 text-status-mounted-text dark:text-dark-status-mounted-text border border-status-mounted-border dark:border-dark-status-mounted-border font-medium spring-press flex items-center gap-1 transition-opacity"
                     title="复习打卡"
                   >
-                    <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                    </svg>
+                    <Check class="w-3 h-3" :stroke-width="2" aria-hidden="true" />
                     <span>打卡</span>
                   </button>
                   <button
                     type="button"
                     @click="emit('toggle-star', m)"
-                    class="px-2 py-1 rounded-lg hover:bg-black/[0.05] text-apple-gray-600 spring-press flex items-center gap-1"
+                    class="px-2 py-1 rounded-md hover:bg-surface-inset dark:hover:bg-dark-surface-inset text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary spring-press flex items-center gap-1 transition-colors"
                   >
-                    <svg class="w-3.5 h-3.5" :class="m.is_starred ? 'text-amber-500 fill-amber-500' : 'text-apple-gray-400'" viewBox="0 0 20 20" fill="currentColor">
-                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                    </svg>
+                    <Star
+                      class="w-3.5 h-3.5"
+                      :class="m.is_starred ? 'text-status-draft-text dark:text-dark-status-draft-text fill-current' : 'text-ink-muted dark:text-dark-ink-muted'"
+                      :stroke-width="1.5"
+                      aria-hidden="true"
+                    />
                     <span>{{ m.is_starred ? '已标星' : '标星' }}</span>
                   </button>
                   <button
                     type="button"
                     @click="emit('toggle-resolve', m)"
-                    class="px-2 py-1 rounded-lg hover:bg-black/[0.05] text-apple-gray-600 spring-press flex items-center gap-1"
+                    class="px-2 py-1 rounded-md hover:bg-surface-inset dark:hover:bg-dark-surface-inset text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary spring-press flex items-center gap-1 transition-colors"
                   >
-                    <svg class="w-3.5 h-3.5 text-apple-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v1.5M3 21v-6m0 0l2.77-.693a9 9 0 016.208.682l.108.054a9 9 0 006.086.71l3.114-.732a1.5 1.5 0 001.142-1.455V5.592a1.5 1.5 0 00-1.142-1.455l-3.114.732a9 9 0 01-6.086-.71l-.108-.054a9 9 0 00-6.208-.682L3 4.5M3 15V4.5" />
-                    </svg>
+                    <Flag class="w-3.5 h-3.5 text-ink-muted dark:text-dark-ink-muted" :stroke-width="1.5" aria-hidden="true" />
                     <span>{{ m.is_resolved ? '待复习' : '攻克' }}</span>
                   </button>
                 </div>
@@ -247,7 +243,7 @@
                 <button
                   type="button"
                   @click="emit('unlink-mistake', m.id)"
-                  class="text-xs text-rose-500 hover:text-rose-700 font-medium spring-press"
+                  class="text-xs text-danger-text dark:text-dark-danger-text hover:underline font-medium spring-press shrink-0"
                   title="从当前板块中解除关联"
                 >
                   解除连接
@@ -262,8 +258,20 @@
 </template>
 
 <script setup lang="ts">
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  BookOpen,
+  Check,
+  Flag,
+  Plus,
+  Sigma,
+  Star,
+  X,
+} from 'lucide-vue-next'
 import type { MindMapNodeDetailResponse, MistakeRecord } from '@/types'
 import { paperLabel } from '@/utils/paper'
+import { stripLeadingEmoji } from '@/utils/choiceCheck'
 import { getMasteryBadgeClass, getMistakeContent } from '@/utils/mindmapFormat'
 import FormulaRenderer from '@/components/common/FormulaRenderer.vue'
 
@@ -286,16 +294,16 @@ const emit = defineEmits<{
 </script>
 
 <style scoped>
-/* Apple 空间对称弹簧抽屉过渡 */
+/* 抽屉平滑滑入过渡 */
 .apple-drawer-enter-active,
 .apple-drawer-leave-active {
-  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s ease;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease;
   will-change: transform, opacity;
 }
 .apple-drawer-enter-from,
 .apple-drawer-leave-to {
   transform: translateX(100%);
-  opacity: 0.5;
+  opacity: 0.6;
 }
 .apple-drawer-enter-to,
 .apple-drawer-leave-from {

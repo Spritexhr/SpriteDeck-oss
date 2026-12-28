@@ -103,3 +103,28 @@ class RecycleItem(models.Model):
 
     def __str__(self):
         return f"{self.model_label}#{self.object_pk}"
+
+
+class AdminSSOTicket(models.Model):
+    """前端跳转 Django Admin 的一次性短期交接票据（仅存 SHA-256 哈希）。"""
+
+    token_hash = models.CharField("票据哈希", max_length=64, unique=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="admin_sso_tickets",
+        verbose_name="所属用户",
+    )
+    next_path = models.CharField("跳转路径", max_length=300, default="/admin/")
+    created_at = models.DateTimeField("签发时间", auto_now_add=True)
+    expires_at = models.DateTimeField("过期时间", db_index=True)
+    used_at = models.DateTimeField("消费时间", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "后台跳转票据"
+        verbose_name_plural = "后台跳转票据"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        state = "已消费" if self.used_at else "待消费"
+        return f"[{state}] user#{self.user_id} -> {self.next_path}"

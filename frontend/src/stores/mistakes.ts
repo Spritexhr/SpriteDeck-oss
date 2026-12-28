@@ -37,7 +37,7 @@ export interface MistakePaginationData {
 
 /** 筛选元数据入参 */
 export interface MistakeMeta {
-  subjects?: Array<{ id: number; name: string; code?: string; question_count?: number }>
+  subjects?: Array<{ id: number | string; name: string; code?: string; question_count?: number }>
   source_categories?: Array<{ code: string; name: string; id?: number; badge_color?: string; is_custom?: boolean }>
   error_reasons?: Array<{ code: string; name: string }>
   mastery_levels?: Array<{ level: number; name: string }>
@@ -201,7 +201,7 @@ export const useMistakesStore = defineStore('mistakes', () => {
   const loading = ref<boolean>(false)
 
   // 4. 下拉筛选元数据缓存 (避免每次重入页面调用 /meta/)
-  const subjectsList = ref<Array<{ id: number; name: string; code?: string; question_count?: number }>>([])
+  const subjectsList = ref<Array<{ id: number | string; name: string; code?: string; question_count?: number }>>([])
   const sourceCategoriesList = ref<Array<{ code: string; name: string; id?: number; badge_color?: string; is_custom?: boolean }>>([])
   const errorReasonsList = ref<Array<{ code: string; name: string }>>([])
   const masteryLevelsList = ref<Array<{ level: number; name: string }>>([])

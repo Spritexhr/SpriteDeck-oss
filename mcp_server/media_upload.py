@@ -2,6 +2,7 @@
 """
 MCP 短期上传票据、多图/ZIP 暂存区与 HTTP 上传端点。
 
+与 lecture_export.py（.spritedeck 短期下载票据）形成对称架构：
 - 暂存目录位于已挂载的 media/mcp_uploads/<ticket_id>/，元数据落盘 meta.json（容器重启不丢）；
 - 票据默认 30 分钟有效，超过 24 小时的目录由 cleanup_old_uploads 自动清理；
 - 支持三种使用方式：
@@ -12,6 +13,7 @@ MCP 短期上传票据、多图/ZIP 暂存区与 HTTP 上传端点。
 
 import asyncio
 from dataclasses import dataclass, field
+import errno
 from html import escape
 import io
 import json
@@ -47,6 +49,9 @@ UPLOAD_TICKET_TTL_SECONDS = 30 * 60
 UPLOAD_MAX_AGE_SECONDS = 24 * 60 * 60
 MAX_FILES_PER_SESSION = 100
 MAX_TOTAL_BYTES_PER_SESSION = 80 * 1024 * 1024  # 80MB
+MAX_ARCHIVE_UPLOAD_BYTES = 200 * 1024 * 1024  # 200MB（仅限 .spritedeck 离线包）
+MAX_TOTAL_ARCHIVE_BYTES_PER_SESSION = 400 * 1024 * 1024  # 400MB（单会话离线包累计磁盘上限）
+_ARCHIVE_STREAM_CHUNK_BYTES = 1024 * 1024  # 1MB 流式分块读写
 MAX_TTL_MINUTES = 120
 MIN_TTL_MINUTES = 5
 
@@ -121,6 +126,14 @@ class UploadSession:
     @property
     def total_bytes(self) -> int:
         return sum(int(item.get("size", 0)) for item in self.files)
+
+    @property
+    def total_archive_bytes(self) -> int:
+        return sum(
+            int(item.get("size", 0))
+            for item in self.files
+            if item.get("kind") == "spritedeck_archive"
+        )
 
     def is_expired(self, now: Optional[float] = None) -> bool:
         current = time.time() if now is None else now
@@ -259,6 +272,102 @@ class MediaUploadStore:
             self._persist_locked(session)
             return dict(entry)
 
+    def add_archive_from_path(
+        self,
+        ticket_id: str,
+        temp_path: Path,
+        original_name: str,
+        *,
+        now: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """校验磁盘上的临时 .spritedeck 离线包并原子移动至暂存目录（零整包入内存）。"""
+        current = time.time() if now is None else now
+        display_name = _sanitize_display_name(original_name, fallback="cartridge.spritedeck")
+        src = Path(temp_path)
+        if src.is_symlink() or not src.is_file():
+            raise MediaValidationError(f"离线包「{display_name}」临时文件不存在或非法")
+
+        file_size = src.stat().st_size
+        if file_size > MAX_ARCHIVE_UPLOAD_BYTES:
+            max_mb = round(MAX_ARCHIVE_UPLOAD_BYTES / (1024 * 1024), 1)
+            raise MediaValidationError(f"离线包「{display_name}」体积超过上限 {max_mb}MB")
+        if file_size <= 0 or not zipfile.is_zipfile(src):
+            raise MediaValidationError(f"离线包「{display_name}」损坏或不是有效的 .spritedeck 归档文件")
+
+        with self._lock:
+            session = self.get_session(ticket_id, now=current)
+            if session is None:
+                raise MediaValidationError("上传票据不存在或已过期，请重新申请上传会话")
+            if len(session.files) >= MAX_FILES_PER_SESSION:
+                raise MediaValidationError(f"单次上传会话最多支持 {MAX_FILES_PER_SESSION} 个文件")
+            if session.total_archive_bytes + file_size > MAX_TOTAL_ARCHIVE_BYTES_PER_SESSION:
+                max_total_mb = round(MAX_TOTAL_ARCHIVE_BYTES_PER_SESSION / (1024 * 1024), 1)
+                raise MediaValidationError(f"上传会话离线包累计体积超过上限 {max_total_mb}MB")
+
+            file_id = secrets.token_hex(6)
+            stored_name = f"{file_id}.spritedeck"
+            session.directory.mkdir(parents=True, exist_ok=True)
+            target_path = (session.directory / stored_name).resolve()
+            if target_path.parent != session.directory.resolve():
+                raise MediaValidationError("目标存储路径异常")
+            try:
+                os.replace(src, target_path)
+            except OSError as exc:
+                if exc.errno != errno.EXDEV:
+                    raise
+                shutil.copyfile(src, target_path)
+                src.unlink(missing_ok=True)
+
+            entry = {
+                "file_id": file_id,
+                "original_name": display_name,
+                "stored_name": stored_name,
+                "media_ref": f"{UPLOAD_REF_PREFIX}{ticket_id}/{file_id}",
+                "kind": "spritedeck_archive",
+                "format": "SPRITEDECK",
+                "width": 0,
+                "height": 0,
+                "size": file_size,
+                "uploaded_at": round(current, 3),
+            }
+            session.files.append(entry)
+            self._persist_locked(session)
+            return dict(entry)
+
+    def add_archive_file(
+        self,
+        ticket_id: str,
+        raw_bytes: bytes,
+        original_name: str,
+        *,
+        now: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """校验内存字节形式的 .spritedeck 离线归档包并原子落盘（兼容旧调用）。"""
+        current = time.time() if now is None else now
+        display_name = _sanitize_display_name(original_name, fallback="cartridge.spritedeck")
+        if len(raw_bytes) > MAX_ARCHIVE_UPLOAD_BYTES:
+            max_mb = round(MAX_ARCHIVE_UPLOAD_BYTES / (1024 * 1024), 1)
+            raise MediaValidationError(f"离线包「{display_name}」体积超过上限 {max_mb}MB")
+        if not raw_bytes:
+            raise MediaValidationError(f"离线包「{display_name}」损坏或不是有效的 .spritedeck 归档文件")
+
+        session = self.get_session(ticket_id, now=current)
+        if session is None:
+            raise MediaValidationError("上传票据不存在或已过期，请重新申请上传会话")
+        if session.total_archive_bytes + len(raw_bytes) > MAX_TOTAL_ARCHIVE_BYTES_PER_SESSION:
+            max_total_mb = round(MAX_TOTAL_ARCHIVE_BYTES_PER_SESSION / (1024 * 1024), 1)
+            raise MediaValidationError(f"上传会话离线包累计体积超过上限 {max_total_mb}MB")
+
+        session.directory.mkdir(parents=True, exist_ok=True)
+        tmp_path = (session.directory / f".upload.{secrets.token_hex(8)}.tmp").resolve()
+        if tmp_path.parent != session.directory.resolve():
+            raise MediaValidationError("目标存储路径异常")
+        try:
+            tmp_path.write_bytes(raw_bytes)
+            return self.add_archive_from_path(ticket_id, tmp_path, display_name, now=current)
+        finally:
+            tmp_path.unlink(missing_ok=True)
+
     def resolve_file_entry(
         self,
         ticket_id: str,
@@ -357,6 +466,15 @@ def load_staged_image(ref: str, *, user: Any) -> Tuple[bytes, str]:
     ticket_id, file_id = parse_upload_ref(ref)
     path, meta = upload_store.resolve_file_entry(ticket_id, file_id, user=user)
     return path.read_bytes(), str(meta.get("original_name") or meta.get("stored_name") or "image.png")
+
+
+def resolve_staged_archive_path(ref: str, *, user: Any) -> Path:
+    """根据 upload://<ticket>/<file_id> 严格核验归属权与类型，返回暂存 .spritedeck 路径。"""
+    ticket_id, file_id = parse_upload_ref(ref)
+    path, meta = upload_store.resolve_file_entry(ticket_id, file_id, user=user)
+    if meta.get("kind") != "spritedeck_archive" and path.suffix.lower() != ".spritedeck":
+        raise MediaValidationError("指定的上传引用不是 .spritedeck 离线包文件")
+    return path
 
 
 def cleanup_old_uploads(
@@ -480,6 +598,45 @@ async def _read_upload_limited(upload_file: Any, max_bytes: int, label: str) -> 
             max_mb = round(max_bytes / (1024 * 1024), 1)
             raise MediaValidationError(f"文件「{label}」体积超过上限 {max_mb}MB")
     return bytes(buf)
+
+
+async def _stream_upload_to_temp(
+    upload_file: Any,
+    target_dir: Path,
+    max_bytes: int,
+    label: str,
+    *,
+    remaining_session_bytes: Optional[int] = None,
+) -> Path:
+    """分块流式写入磁盘临时文件，避免大体积 .spritedeck 整包读入内存触发 OOM。"""
+    target_dir.mkdir(parents=True, exist_ok=True)
+    tmp_path = (target_dir / f".upload.{secrets.token_hex(8)}.tmp").resolve()
+    if tmp_path.parent != target_dir.resolve():
+        raise MediaValidationError("目标存储路径异常")
+
+    total = 0
+    fh = open(tmp_path, "wb")
+    try:
+        while True:
+            chunk = await upload_file.read(_ARCHIVE_STREAM_CHUNK_BYTES)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                max_mb = round(max_bytes / (1024 * 1024), 1)
+                raise MediaValidationError(f"离线包「{label}」体积超过上限 {max_mb}MB")
+            if remaining_session_bytes is not None and total > remaining_session_bytes:
+                max_total_mb = round(MAX_TOTAL_ARCHIVE_BYTES_PER_SESSION / (1024 * 1024), 1)
+                raise MediaValidationError(f"上传会话离线包累计体积超过上限 {max_total_mb}MB")
+            await asyncio.to_thread(fh.write, chunk)
+        await asyncio.to_thread(fh.flush)
+    except BaseException:
+        fh.close()
+        tmp_path.unlink(missing_ok=True)
+        raise
+    else:
+        fh.close()
+    return tmp_path
 
 
 def user_can_upload_media(user: Any) -> Tuple[bool, str]:
@@ -640,17 +797,17 @@ def _render_upload_page_html(session: UploadSession, nonce: str) -> str:
       <h1>轻灵题库 SpriteDeck · 图片快速上传</h1>
       <p class="meta">
         任务说明：{note_text}<br>
-        有效期约 {remaining_min} 分钟 · 支持 PNG / JPG / WEBP / GIF / BMP 及 .zip 切图包（单图 ≤ {max_single_mb}MB，总计 ≤ {max_total_mb}MB / {MAX_FILES_PER_SESSION} 张）
+        有效期约 {remaining_min} 分钟 · 支持 PNG / JPG / WEBP / GIF / BMP、.zip 切图包及 .spritedeck 离线包（单图 ≤ {max_single_mb}MB，图片总计 ≤ {max_total_mb}MB / {MAX_FILES_PER_SESSION} 项）
       </p>
 
-      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="选择或拖拽图片与压缩包">
-        <strong>点击选择或拖拽图片 / ZIP 切图包到这里</strong>
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="选择或拖拽图片、ZIP 切图包或 .spritedeck 离线包">
+        <strong>点击选择或拖拽图片 / ZIP 切图包 / .spritedeck 离线包到这里</strong>
         <span>多张图片将自动分批并发上传，避免超过网关单次大小限制</span>
-        <input id="fileInput" type="file" multiple accept="image/*,.zip,application/zip" hidden>
+        <input id="fileInput" type="file" multiple accept="image/*,.zip,application/zip,.spritedeck,application/vnd.spritedeck.cartridge+zip" hidden>
       </div>
 
       <div class="actions">
-        <button id="pickBtn" type="button">选择图片或 ZIP 包</button>
+        <button id="pickBtn" type="button">选择图片、ZIP 或 .spritedeck 包</button>
       </div>
 
       <div id="progressWrap" class="progress-wrap">
@@ -724,8 +881,9 @@ def _render_upload_page_html(session: UploadSession, nonce: str) -> str:
         const maxBatchFiles = 4;
         const maxBatchBytes = 8 * 1024 * 1024;
         for (const f of fileArray) {{
-          const isZip = (f.name || "").toLowerCase().endsWith(".zip");
-          if (isZip) {{
+          const lower = (f.name || "").toLowerCase();
+          const isBundle = lower.endsWith(".zip") || lower.endsWith(".spritedeck");
+          if (isBundle) {{
             if (current.length) {{ batches.push(current); current = []; currentBytes = 0; }}
             batches.push([f]);
             continue;
@@ -877,16 +1035,41 @@ async def _process_multipart_into_session(request: Request, ticket_id: str) -> R
         for part in file_parts:
             fname = str(getattr(part, "filename", "") or "upload.png").strip()
             ctype = str(getattr(part, "content_type", "") or "").lower()
-            is_zip = fname.lower().endswith(".zip") or "zip" in ctype
+            is_spritedeck = fname.lower().endswith(".spritedeck")
+            is_zip = (not is_spritedeck) and (fname.lower().endswith(".zip") or "zip" in ctype)
 
-            limit = MAX_TOTAL_BYTES_PER_SESSION if is_zip else max_single
-            raw_bytes = await _read_upload_limited(part, limit, fname)
-
-            if is_zip:
+            if is_spritedeck:
+                session = await asyncio.to_thread(upload_store.get_session, ticket_id)
+                if session is None:
+                    raise MediaValidationError("上传票据不存在或已过期，请重新申请上传会话")
+                remaining_archive = MAX_TOTAL_ARCHIVE_BYTES_PER_SESSION - session.total_archive_bytes
+                if remaining_archive <= 0:
+                    max_total_mb = round(MAX_TOTAL_ARCHIVE_BYTES_PER_SESSION / (1024 * 1024), 1)
+                    raise MediaValidationError(f"上传会话离线包累计体积超过上限 {max_total_mb}MB")
+                tmp_path = await _stream_upload_to_temp(
+                    part,
+                    session.directory,
+                    MAX_ARCHIVE_UPLOAD_BYTES,
+                    fname,
+                    remaining_session_bytes=remaining_archive,
+                )
+                try:
+                    entry = await asyncio.to_thread(
+                        upload_store.add_archive_from_path,
+                        ticket_id,
+                        tmp_path,
+                        fname,
+                    )
+                finally:
+                    tmp_path.unlink(missing_ok=True)
+                uploaded_entries.append(entry)
+            elif is_zip:
+                raw_bytes = await _read_upload_limited(part, MAX_TOTAL_BYTES_PER_SESSION, fname)
                 z_up, z_skip = await asyncio.to_thread(ingest_zip_bytes, ticket_id, raw_bytes, fname)
                 uploaded_entries.extend(z_up)
                 skipped_entries.extend(z_skip)
             else:
+                raw_bytes = await _read_upload_limited(part, max_single, fname)
                 entry = await asyncio.to_thread(upload_store.add_image_bytes, ticket_id, raw_bytes, fname)
                 uploaded_entries.append(entry)
     except MediaValidationError as exc:

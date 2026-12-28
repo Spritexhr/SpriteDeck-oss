@@ -12,6 +12,14 @@ from typing import Any, Optional
 
 from django.db.models import Q
 
+from apps.cartridges.models import CartridgeReleaseMindMap
+from apps.cartridges.services.scope_service import (
+    build_source_meta_cartridge,
+    build_source_meta_personal,
+    get_personal_uid_set,
+    get_visible_releases,
+    parse_scope,
+)
 from apps.curriculum.models import Chapter, KnowledgePoint, MindMap, Subject
 from apps.curriculum.schemas_mindmap import (
     MindMapCandidateQuery,
@@ -373,12 +381,27 @@ def build_chapter_template_tree(title: str, target_ch: Chapter, user) -> dict[st
     }
 
 
-def list_user_visible_mindmaps(user) -> dict[str, Any]:
-    """获取当前用户可见的系统全景大纲导图与自定义导图列表（单次聚合统计各科错题数）"""
-    subjects = list(Subject.objects.all().order_by("order", "id"))
+def list_user_visible_mindmaps(user, request=None) -> dict[str, Any]:
+    """获取当前用户可见的个人大纲导图、自定义导图与已插卡带只读导图列表"""
+    if not user or not user.is_authenticated:
+        return {
+            "system_maps": [],
+            "user_maps": [],
+            "cartridge_maps": [],
+            "total_user_maps": 0,
+            "total_cartridge_maps": 0,
+        }
 
-    mistakes_by_subject: dict[int, set[int]] = defaultdict(set)
-    if user:
+    scope_mode, cartridge_id = parse_scope(request) if request is not None else ("all", None)
+    releases = get_visible_releases(user, scope_mode=scope_mode, cartridge_id=cartridge_id)
+    personal_meta = build_source_meta_personal(user)
+
+    system_maps = []
+    user_maps = []
+    if scope_mode != "cartridge":
+        subjects = list(Subject.objects.filter(owner=user).order_by("order", "id"))
+
+        mistakes_by_subject: dict[int, set[int]] = defaultdict(set)
         for m_id, sub_id, q_sub_id in MistakeRecord.objects.filter(user=user).values_list(
             "id", "subject_id", "question__subject_id"
         ):
@@ -387,63 +410,99 @@ def list_user_visible_mindmaps(user) -> dict[str, Any]:
             if q_sub_id is not None:
                 mistakes_by_subject[q_sub_id].add(m_id)
 
-    system_maps = [
-        {
-            "id": f"system-{s.id}",
-            "is_system": True,
-            "title": f"{s.name} 全景大纲导图",
-            "subject_id": s.id,
-            "subject_name": s.name,
-            "description": f"系统自动基于《{s.name}》完整大纲与高频考点生成的全景脑图",
-            "mistake_count": len(mistakes_by_subject.get(s.id, set())) if user else 0,
-            "updated_at": s.updated_at.strftime("%Y-%m-%d %H:%M") if s.updated_at else None,
-        }
-        for s in subjects
-    ]
+        system_maps = [
+            {
+                "id": f"system-{s.id}",
+                "is_system": True,
+                "read_only": True,
+                "title": f"{s.name} 全景大纲导图",
+                "subject_id": s.id,
+                "subject_name": s.name,
+                "description": f"基于你的《{s.name}》私有大纲与高频考点自动生成的全景脑图",
+                "mistake_count": len(mistakes_by_subject.get(s.id, set())),
+                "updated_at": s.updated_at.strftime("%Y-%m-%d %H:%M") if s.updated_at else None,
+                "source_meta": personal_meta,
+            }
+            for s in subjects
+        ]
 
-    if user:
-        custom_maps = MindMap.objects.select_related("subject").filter(
-            Q(user=user) | Q(user__isnull=True)
-        ).order_by("-updated_at")
-    else:
-        custom_maps = MindMap.objects.select_related("subject").filter(
-            user__isnull=True
-        ).order_by("-updated_at")
+        custom_maps = (
+            MindMap.objects.select_related("subject")
+            .filter(user=user)
+            .order_by("-updated_at")
+        )
+        user_maps = [
+            {
+                "id": str(m.id),
+                "is_system": False,
+                "read_only": False,
+                "title": m.title,
+                "subject_id": m.subject_id,
+                "subject_name": m.subject.name if m.subject else "跨学科/综合",
+                "description": m.description or "",
+                "is_default": m.is_default,
+                "is_mine": True,
+                "created_at": m.created_at.strftime("%Y-%m-%d %H:%M"),
+                "updated_at": m.updated_at.strftime("%Y-%m-%d %H:%M"),
+                "source_meta": personal_meta,
+            }
+            for m in custom_maps
+        ]
 
-    user_maps = [
-        {
-            "id": str(m.id),
-            "is_system": False,
-            "title": m.title,
-            "subject_id": m.subject_id,
-            "subject_name": m.subject.name if m.subject else "跨学科/综合",
-            "description": m.description or "",
-            "is_default": m.is_default,
-            "is_mine": bool(user and m.user_id == user.id),
-            "created_at": m.created_at.strftime("%Y-%m-%d %H:%M"),
-            "updated_at": m.updated_at.strftime("%Y-%m-%d %H:%M"),
-        }
-        for m in custom_maps
-    ]
+    cartridge_maps = []
+    if releases:
+        release_ids = [r.id for r in releases]
+        cm_qs = (
+            CartridgeReleaseMindMap.objects.filter(release_id__in=release_ids)
+            .select_related("release__cartridge__owner")
+            .order_by("-release__created_at", "-id")
+        )
+        if scope_mode != "cartridge":
+            personal_mm_uids = get_personal_uid_set(user, MindMap, owner_field="user")
+            if personal_mm_uids:
+                cm_qs = cm_qs.exclude(source_uid__in=personal_mm_uids)
+
+        for cm in cm_qs:
+            rel = cm.release
+            cartridge_maps.append({
+                "id": f"crm-{cm.id}",
+                "uid": str(cm.source_uid),
+                "is_system": False,
+                "is_cartridge": True,
+                "read_only": True,
+                "is_mine": False,
+                "title": cm.title,
+                "subject_id": None,
+                "subject_name": rel.cartridge.subject_name,
+                "description": cm.description or "",
+                "updated_at": rel.created_at.strftime("%Y-%m-%d %H:%M"),
+                "source_meta": build_source_meta_cartridge(rel),
+            })
 
     return {
         "system_maps": system_maps,
         "user_maps": user_maps,
+        "cartridge_maps": cartridge_maps,
         "total_user_maps": len(user_maps),
+        "total_cartridge_maps": len(cartridge_maps),
     }
 
 
 def create_user_mindmap(user, payload: MindMapCreatePayload) -> MindMap:
-    """创建用户自定义思维导图，支持空白模板与章节考点初始化"""
-    subject = Subject.objects.filter(id=payload.subject_id).first() if payload.subject_id else None
+    """创建用户自定义思维导图，支持空白模板与本人章节考点初始化"""
+    subject = None
+    if payload.subject_id:
+        subject = Subject.objects.filter(id=payload.subject_id, owner=user).first()
+        if not subject:
+            raise LookupError("选中的学科不存在或无权使用")
 
     if payload.init_mode == "from_chapter" and payload.chapter_id:
         try:
             target_ch = Chapter.objects.select_related("subject").prefetch_related(
                 "sub_chapters__knowledge_points", "knowledge_points"
-            ).get(id=payload.chapter_id)
+            ).get(id=payload.chapter_id, subject__owner=user)
         except Chapter.DoesNotExist:
-            raise LookupError("选中的初始化章节不存在")
+            raise LookupError("选中的初始化章节不存在或无权使用")
 
         if not subject:
             subject = target_ch.subject
@@ -461,57 +520,89 @@ def create_user_mindmap(user, payload: MindMapCreatePayload) -> MindMap:
 
 
 def get_web_mindmap_tree(user, query: MindMapTreeQuery) -> dict[str, Any]:
-    """获取指定思维导图详情树（支持自定义导图与系统学科大纲导图）"""
+    """获取指定思维导图详情树（支持个人大纲、个人自定义导图与已插卡带只读导图）"""
+    if not user or not user.is_authenticated:
+        raise LookupError("请先登录以查看思维导图")
+
     map_id = query.map_id
     subject_param = query.subject_id or query.subject
+    subject_qs = Subject.objects.filter(owner=user).order_by("order", "id")
 
-    # 1. 请求用户自定义导图
+    # 0. 请求已插卡带只读快照导图 (crm-<id>)
+    if map_id and map_id.startswith("crm-"):
+        raw_cm_id = map_id[4:]
+        if not raw_cm_id.isdigit():
+            raise LookupError("指定的卡带思维导图 ID 无效")
+        releases = get_visible_releases(user, scope_mode="all")
+        release_ids = [r.id for r in releases]
+        if not release_ids:
+            raise LookupError("指定的卡带思维导图不存在或未挂载")
+        try:
+            cm = CartridgeReleaseMindMap.objects.select_related(
+                "release__cartridge__owner"
+            ).get(id=int(raw_cm_id), release_id__in=release_ids)
+        except CartridgeReleaseMindMap.DoesNotExist:
+            raise LookupError("指定的卡带思维导图不存在或未挂载")
+
+        rel = cm.release
+        return {
+            "map_info": {
+                "id": f"crm-{cm.id}",
+                "uid": str(cm.source_uid),
+                "is_system": False,
+                "is_cartridge": True,
+                "read_only": True,
+                "is_mine": False,
+                "title": cm.title,
+                "description": cm.description or "",
+                "subject_id": None,
+                "subject_name": rel.cartridge.subject_name,
+                "updated_at": rel.created_at.strftime("%Y-%m-%d %H:%M"),
+                "source_meta": build_source_meta_cartridge(rel),
+            },
+            "subjects": [{"id": s.id, "name": s.name, "code": s.code} for s in subject_qs],
+            "root": cm.structure_data or {},
+        }
+
+    # 1. 请求用户自定义导图（严格隔离 user=user）
     if map_id and not map_id.startswith("system-") and map_id.isdigit():
         try:
-            if user:
-                mind_map = MindMap.objects.select_related("subject").get(
-                    Q(id=int(map_id)) & (Q(user=user) | Q(user__isnull=True))
-                )
-            else:
-                mind_map = MindMap.objects.select_related("subject").get(
-                    id=int(map_id), user__isnull=True
-                )
+            mind_map = MindMap.objects.select_related("subject").get(
+                id=int(map_id), user=user
+            )
         except MindMap.DoesNotExist:
             raise LookupError("指定的自定义思维导图不存在或无权查看")
 
         tree_data = mind_map.structure_data or {}
-        user_mistakes = (
-            {m.id: m for m in MistakeRecord.objects.filter(user=user)} if user else {}
-        )
+        user_mistakes = {m.id: m for m in MistakeRecord.objects.filter(user=user)}
         hydrate_web_custom_tree(tree_data, user_mistakes)
 
-        subjects_list = [
-            {"id": s.id, "name": s.name}
-            for s in Subject.objects.all().order_by("order", "id")
-        ]
         return {
             "map_info": {
                 "id": str(mind_map.id),
                 "is_system": False,
+                "read_only": False,
                 "title": mind_map.title,
                 "description": mind_map.description,
                 "subject_id": mind_map.subject_id,
                 "subject_name": mind_map.subject.name if mind_map.subject else "跨学科",
-                "is_mine": bool(user and mind_map.user_id == user.id),
+                "is_mine": True,
                 "updated_at": mind_map.updated_at.strftime("%Y-%m-%d %H:%M"),
+                "source_meta": build_source_meta_personal(user),
             },
-            "subjects": subjects_list,
+            "subjects": [{"id": s.id, "name": s.name, "code": s.code} for s in subject_qs],
             "root": tree_data,
         }
 
-    # 2. 请求系统学科默认全景大纲导图
-    subject_qs = Subject.objects.all().order_by("order", "id")
+    # 2. 请求个人私有学科默认全景大纲导图
     target_subject = None
 
     if map_id and map_id.startswith("system-"):
         raw_sid = map_id.replace("system-", "", 1)
         if raw_sid.isdigit():
             target_subject = subject_qs.filter(id=int(raw_sid)).first()
+            if not target_subject:
+                raise LookupError("指定的学科导图不存在或无权查看")
 
     if not target_subject and subject_param:
         if subject_param.isdigit():
@@ -521,11 +612,11 @@ def get_web_mindmap_tree(user, query: MindMapTreeQuery) -> dict[str, Any]:
 
     if not target_subject:
         target_subject = (
-            subject_qs.filter(questions__isnull=False).distinct().first() or subject_qs.first()
+            subject_qs.filter(questions__owner=user).distinct().first() or subject_qs.first()
         )
 
     if not target_subject:
-        raise LookupError("未找到任何学科数据")
+        raise LookupError("你还没有创建任何私有学科，请先创建学科或插入卡带")
 
     root_node = build_web_subject_default_tree(target_subject, user=user)
     subjects_list = [{"id": s.id, "name": s.name, "code": s.code} for s in subject_qs]
@@ -534,9 +625,11 @@ def get_web_mindmap_tree(user, query: MindMapTreeQuery) -> dict[str, Any]:
         "map_info": {
             "id": f"system-{target_subject.id}",
             "is_system": True,
+            "read_only": True,
             "title": f"{target_subject.name} 全景大纲导图",
             "subject_id": target_subject.id,
             "subject_name": target_subject.name,
+            "source_meta": build_source_meta_personal(user),
         },
         "subjects": subjects_list,
         "root": root_node,
@@ -569,7 +662,7 @@ def resolve_node_mistakes(user, query: MindMapNodeMistakesQuery) -> dict[str, An
     elif query.node_type == "knowledge_point" and query.node_id:
         try:
             kp = KnowledgePoint.objects.select_related("chapter__subject", "chapter__parent").get(
-                id=query.node_id
+                id=query.node_id, chapter__subject__owner=user
             )
         except KnowledgePoint.DoesNotExist:
             raise LookupError("考点不存在")
@@ -587,7 +680,9 @@ def resolve_node_mistakes(user, query: MindMapNodeMistakesQuery) -> dict[str, An
         qs = qs.filter(Q(knowledge_points=kp) | Q(question__knowledge_points=kp)).distinct()
     elif query.node_type in ("chapter", "sub_chapter") and query.node_id:
         try:
-            ch = Chapter.objects.select_related("subject", "parent").get(id=query.node_id)
+            ch = Chapter.objects.select_related("subject", "parent").get(
+                id=query.node_id, subject__owner=user
+            )
         except Chapter.DoesNotExist:
             raise LookupError("章节不存在")
         node_info.update({
@@ -608,7 +703,7 @@ def resolve_node_mistakes(user, query: MindMapNodeMistakesQuery) -> dict[str, An
         ).distinct()
     elif query.node_type == "subject" and query.node_id:
         try:
-            sub = Subject.objects.get(id=query.node_id)
+            sub = Subject.objects.get(id=query.node_id, owner=user)
         except Subject.DoesNotExist:
             raise LookupError("学科不存在")
         node_info.update({"id": sub.id, "name": sub.name})
@@ -638,7 +733,7 @@ def list_candidate_mistakes(user, query: MindMapCandidateQuery) -> dict[str, Any
     current_kp = None
     if query.kp_id:
         current_kp = KnowledgePoint.objects.select_related("chapter__subject").filter(
-            id=query.kp_id
+            id=query.kp_id, chapter__subject__owner=user
         ).first()
 
     qs = MistakeRecord.objects.filter(user=user).select_related(

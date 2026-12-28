@@ -9,6 +9,16 @@ const router = createRouter({
       component: () => import('@/views/DashboardView.vue'),
     },
     {
+      path: '/cartridges',
+      name: 'cartridges',
+      component: () => import('@/views/CartridgeDeckView.vue'),
+    },
+    {
+      path: '/cartridges/share/:code',
+      name: 'cartridge-share',
+      component: () => import('@/views/CartridgeDeckView.vue'),
+    },
+    {
       path: '/questions',
       name: 'questions',
       component: () => import('@/views/QuestionListView.vue'),

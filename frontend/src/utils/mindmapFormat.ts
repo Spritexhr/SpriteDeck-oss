@@ -280,14 +280,14 @@ export function getMistakeContent(m: {
 export function getMasteryBadgeClass(level: number): string {
   switch (level) {
     case 0:
-      return 'bg-rose-500/10 text-rose-600 border border-rose-500/20'
+      return 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20 dark:border-rose-400/25'
     case 1:
-      return 'bg-amber-500/10 text-amber-700 border border-amber-500/20'
+      return 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 dark:border-amber-400/25'
     case 2:
-      return 'bg-blue-500/10 text-blue-700 border border-blue-500/20'
+      return 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20 dark:border-blue-400/25'
     case 3:
-      return 'bg-emerald-500/10 text-emerald-700 border border-emerald-500/20'
+      return 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 dark:border-emerald-400/25'
     default:
-      return 'bg-black/[0.04] text-apple-gray-600'
+      return 'bg-surface-inset dark:bg-dark-surface-inset text-apple-gray-600 dark:text-dark-ink-secondary'
   }
 }

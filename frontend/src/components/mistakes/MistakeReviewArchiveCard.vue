@@ -1,92 +1,105 @@
 <template>
-  <GlassCard padding="sm" class="space-y-4 text-xs sm:text-sm">
-    <div class="flex items-center justify-between border-b border-black/[0.05] pb-2.5">
-      <h4 class="font-bold text-sm text-apple-gray-900 tracking-tight flex items-center gap-2">
-        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-        周度复盘攻坚档案
-      </h4>
-      <div class="flex items-center gap-2 text-xs font-mono">
-        <span class="px-2 py-0.5 rounded-md bg-indigo-500/10 text-apple-indigo font-semibold">
-          {{ mistake.week_label || '周度错题' }}
+  <section
+    aria-label="复盘状态与掌握度"
+    class="bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle rounded-xl p-5 space-y-4 text-xs"
+  >
+    <!-- 顶行：掌握度阶梯切换 + 统计数字 -->
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div class="space-y-1.5">
+        <div class="flex items-center gap-2">
+          <span class="font-semibold text-ink-primary dark:text-dark-ink-primary">掌握度</span>
+          <span class="text-ink-secondary dark:text-dark-ink-secondary">{{ stripLeadingEmoji(mistake.mastery_level_display) }}</span>
+          <span class="font-mono tabular-nums text-ink-muted dark:text-dark-ink-muted">#{{ mistake.id }}</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            v-for="lvl in MASTERY_OPTIONS"
+            :key="lvl.level"
+            type="button"
+            class="h-8 px-2.5 rounded-md border font-medium transition-colors whitespace-nowrap"
+            :class="
+              mistake.mastery_level === lvl.level
+                ? lvl.activeClass
+                : 'bg-surface-canvas dark:bg-dark-surface-inset border-border-subtle dark:border-dark-border-subtle text-ink-secondary dark:text-dark-ink-secondary hover:bg-surface-inset dark:hover:bg-dark-surface-inset hover:text-ink-primary dark:hover:text-dark-ink-primary'
+            "
+            @click="$emit('update-mastery', lvl.level)"
+          >
+            {{ lvl.shortLabel }}
+          </button>
+        </div>
+      </div>
+
+      <dl class="flex flex-wrap items-center gap-5 lg:pl-5 lg:border-l border-border-subtle dark:border-dark-border-subtle">
+        <div>
+          <dt class="text-ink-muted dark:text-dark-ink-muted">做错</dt>
+          <dd class="font-mono tabular-nums font-semibold text-sm text-ink-primary dark:text-dark-ink-primary mt-0.5">
+            {{ mistake.error_count }} 次
+          </dd>
+        </div>
+        <div>
+          <dt class="text-ink-muted dark:text-dark-ink-muted">复习</dt>
+          <dd class="font-mono tabular-nums font-semibold text-sm text-ink-primary dark:text-dark-ink-primary mt-0.5">
+            {{ mistake.review_count }} 次
+          </dd>
+        </div>
+        <div>
+          <dt class="text-ink-muted dark:text-dark-ink-muted">最近复盘</dt>
+          <dd class="font-mono tabular-nums font-medium text-ink-primary dark:text-dark-ink-primary mt-0.5">
+            {{ mistake.last_reviewed_at || '尚未打卡' }}
+          </dd>
+        </div>
+      </dl>
+    </div>
+
+    <!-- 底行：复盘打卡 + 关联考点 -->
+    <div class="pt-3 border-t border-border-subtle dark:border-dark-border-subtle flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+        <template v-if="mistake.knowledge_points && mistake.knowledge_points.length > 0">
+          <span class="text-ink-muted dark:text-dark-ink-muted mr-0.5">考点</span>
+          <router-link
+            v-for="kp in mistake.knowledge_points"
+            :key="kp.id"
+            :to="`/knowledge-tree?kp=${kp.id}`"
+            class="px-2 py-0.5 rounded bg-surface-inset dark:bg-dark-surface-inset border border-border-subtle dark:border-dark-border-subtle text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary transition-colors"
+          >
+            {{ kp.name }}
+          </router-link>
+        </template>
+        <span v-else class="text-ink-muted dark:text-dark-ink-muted font-mono tabular-nums">
+          {{ mistake.next_review_at ? `下次复查 ${mistake.next_review_at}` : '按需复盘' }}
         </span>
-        <span class="text-apple-gray-400">#{{ mistake.id }}</span>
       </div>
-    </div>
 
-    <!-- 掌握度阶梯选择器 -->
-    <div class="space-y-2">
-      <div class="flex items-center justify-between">
-        <span class="text-xs text-apple-gray-500 font-medium">当前掌握程度:</span>
-        <span class="text-xs font-bold text-apple-gray-900">{{ mistake.mastery_level_display }}</span>
-      </div>
-      <div class="grid grid-cols-4 gap-1.5">
-        <button
-          v-for="lvl in MASTERY_OPTIONS"
-          :key="lvl.level"
-          type="button"
-          @click="$emit('update-mastery', lvl.level)"
-          class="px-2 py-1.5 rounded-xl text-xs font-semibold text-center transition-all spring-press border"
-          :class="mistake.mastery_level === lvl.level ? lvl.activeClass : 'bg-black/[0.02] border-black/[0.05] text-apple-gray-600 hover:bg-black/[0.05]'"
-        >
-          {{ lvl.shortLabel }}
-        </button>
-      </div>
-    </div>
-
-    <!-- 复习统计数据流 -->
-    <div class="grid grid-cols-2 gap-3 pt-2 border-t border-black/[0.05]">
-      <div class="p-2.5 rounded-xl bg-black/[0.02] border border-black/[0.04]">
-        <span class="text-[11px] text-apple-gray-500 block">累计做错次数</span>
-        <span class="text-base font-bold text-rose-600 font-mono">{{ mistake.error_count }} 次</span>
-      </div>
-      <div class="p-2.5 rounded-xl bg-black/[0.02] border border-black/[0.04]">
-        <span class="text-[11px] text-apple-gray-500 block">累计复习次数</span>
-        <span class="text-base font-bold text-apple-blue font-mono">{{ mistake.review_count }} 次</span>
-      </div>
-      <div class="p-2.5 rounded-xl bg-black/[0.02] border border-black/[0.04]">
-        <span class="text-[11px] text-apple-gray-500 block">最近复盘时间</span>
-        <span class="text-xs font-semibold text-apple-gray-800 font-mono">{{ mistake.last_reviewed_at || '尚未打卡' }}</span>
-      </div>
-      <div class="p-2.5 rounded-xl bg-black/[0.02] border border-black/[0.04]">
-        <span class="text-[11px] text-apple-gray-500 block">推荐复查 (周末复盘)</span>
-        <span class="text-xs font-semibold text-apple-indigo font-mono">{{ mistake.next_review_at || '待周末复查' }}</span>
-      </div>
-    </div>
-
-    <!-- 周末复盘打卡按钮区 -->
-    <div class="pt-2 border-t border-black/[0.05] space-y-2">
-      <span class="text-[11px] text-apple-gray-500 block font-medium">周末复盘打卡:</span>
-      <div class="grid grid-cols-2 gap-2">
+      <div class="flex items-center gap-2 shrink-0">
         <button
           type="button"
+          :disabled="reviewing"
+          class="inline-flex items-center gap-1 h-8 px-3 rounded-md border border-status-mounted-border dark:border-dark-status-mounted-border bg-status-mounted-bg dark:bg-dark-status-mounted-bg text-status-mounted-text dark:text-dark-status-mounted-text font-medium disabled:opacity-60 transition-colors"
           @click="$emit('review', true)"
-          :disabled="reviewing"
-          class="apple-btn-primary text-xs !py-2 flex items-center justify-center gap-1.5"
         >
-          <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
-            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
-          </svg>
-          <span>已掌握 (+1星并排期周末)</span>
+          <Check class="w-3.5 h-3.5 shrink-0" :stroke-width="2" aria-hidden="true" />
+          <span>已掌握 (+1星)</span>
         </button>
+
         <button
           type="button"
-          @click="$emit('review', false)"
           :disabled="reviewing"
-          class="apple-btn-secondary text-xs !py-2 flex items-center justify-center gap-1.5"
+          class="inline-flex items-center gap-1 h-8 px-3 rounded-md border border-border-strong dark:border-dark-border-strong bg-surface-card dark:bg-dark-surface-card hover:bg-surface-inset dark:hover:bg-dark-surface-inset text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary font-medium disabled:opacity-60 transition-colors"
+          @click="$emit('review', false)"
         >
-          <svg class="w-3.5 h-3.5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-          </svg>
-          <span>仍反复 (保留星级)</span>
+          <RotateCcw class="w-3.5 h-3.5 shrink-0" :stroke-width="1.5" aria-hidden="true" />
+          <span>仍反复</span>
         </button>
       </div>
     </div>
-  </GlassCard>
+  </section>
 </template>
 
 <script setup lang="ts">
+import { Check, RotateCcw } from 'lucide-vue-next'
 import type { MistakeRecord } from '@/types'
-import GlassCard from '@/components/common/GlassCard.vue'
+import { stripLeadingEmoji } from '@/utils/choiceCheck'
 
 defineProps<{
   mistake: MistakeRecord
@@ -99,9 +112,29 @@ defineEmits<{
 }>()
 
 const MASTERY_OPTIONS = [
-  { level: 0, shortLabel: '0星 重做', activeClass: 'bg-rose-500/15 border-rose-500/40 text-apple-red' },
-  { level: 1, shortLabel: '1星 易反复', activeClass: 'bg-amber-500/15 border-amber-500/40 text-amber-700' },
-  { level: 2, shortLabel: '2星 基本掌握', activeClass: 'bg-blue-500/15 border-blue-500/40 text-apple-blue' },
-  { level: 3, shortLabel: '3星 彻底攻克', activeClass: 'bg-emerald-500/15 border-emerald-500/40 text-apple-green' },
+  {
+    level: 0,
+    shortLabel: '0星 重做',
+    activeClass:
+      'bg-danger-bg dark:bg-dark-danger-bg border-danger-text/40 dark:border-dark-danger-text/40 text-danger-text dark:text-dark-danger-text font-semibold',
+  },
+  {
+    level: 1,
+    shortLabel: '1星 易反复',
+    activeClass:
+      'bg-status-draft-bg dark:bg-dark-status-draft-bg border-status-draft-border dark:border-dark-status-draft-border text-status-draft-text dark:text-dark-status-draft-text font-semibold',
+  },
+  {
+    level: 2,
+    shortLabel: '2星 基本掌握',
+    activeClass:
+      'bg-accent-subtle dark:bg-accent-dark-subtle border-accent/40 dark:border-accent-dark/50 text-accent dark:text-accent-dark font-semibold',
+  },
+  {
+    level: 3,
+    shortLabel: '3星 彻底攻克',
+    activeClass:
+      'bg-status-mounted-bg dark:bg-dark-status-mounted-bg border-status-mounted-border dark:border-dark-status-mounted-border text-status-mounted-text dark:text-dark-status-mounted-text font-semibold',
+  },
 ]
 </script>

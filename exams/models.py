@@ -15,6 +15,20 @@ from apps.questions.models import ExamPaper, ExamPaperCategory, ExamQuestion
 from apps.mistakes.models import MistakeRecord, MistakeSource
 from apps.study_logs.models import StudyDailyLog, ExamCountdownConfig, PomodoroSession, PomodoroSubject
 from apps.sparks.models import SubjectSpark, SubjectNote
+from apps.cartridges.models import (
+    MediaBlob,
+    Cartridge,
+    CartridgeRecipeItem,
+    CartridgeRelease,
+    CartridgeReleaseChapter,
+    CartridgeReleaseKnowledgePoint,
+    CartridgeReleasePaper,
+    CartridgeReleaseQuestion,
+    CartridgeReleaseNote,
+    CartridgeReleaseMindMap,
+    CartridgeShareCode,
+    UserCartridgeInstall,
+)
 
 __all__ = [
     "Subject",
@@ -33,5 +47,17 @@ __all__ = [
     "PomodoroSubject",
     "SubjectSpark",
     "SubjectNote",
+    "MediaBlob",
+    "Cartridge",
+    "CartridgeRecipeItem",
+    "CartridgeRelease",
+    "CartridgeReleaseChapter",
+    "CartridgeReleaseKnowledgePoint",
+    "CartridgeReleasePaper",
+    "CartridgeReleaseQuestion",
+    "CartridgeReleaseNote",
+    "CartridgeReleaseMindMap",
+    "CartridgeShareCode",
+    "UserCartridgeInstall",
 ]
 

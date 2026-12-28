@@ -11,6 +11,8 @@
     "check:style": "node scripts/check-style-guard.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.0",
+    "@fontsource-variable/newsreader": "^6.0.0",
     "axios": "^1.7.0",
     "katex": "^0.16.11",
     "lucide-vue-next": "^0.453.0",

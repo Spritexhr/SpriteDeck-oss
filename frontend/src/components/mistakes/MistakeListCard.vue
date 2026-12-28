@@ -1,239 +1,155 @@
 <template>
-  <GlassCard
+  <article
     :id="'mistake-card-' + item.id"
-    padding="md"
-    :class="[
-      'space-y-3.5 transition-all duration-500',
+    class="rounded-xl border px-5 py-5 sm:px-6 space-y-3.5 transition-colors"
+    :class="
       highlighted
-        ? 'ring-2 ring-apple-blue/70 shadow-apple-md ring-offset-2 scale-[1.005]'
-        : ''
-    ]"
+        ? 'bg-accent-subtle/45 dark:bg-accent-dark-subtle/40 border-accent/60 dark:border-accent-dark/60'
+        : 'bg-surface-card dark:bg-dark-surface-card border-border-subtle dark:border-dark-border-subtle hover:border-border-strong dark:hover:border-dark-border-strong'
+    "
   >
-    <!-- 顶部状态栏 -->
-    <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-black/[0.05] pb-3">
-      <div class="flex flex-wrap items-center gap-1.5">
-        <BadgeTag v-if="item.week_label" variant="primary">📅 {{ item.week_label }}</BadgeTag>
-        <BadgeTag variant="concept">{{ item.error_reason_type_display }}</BadgeTag>
-        <BadgeTag v-if="item.is_this_week" variant="warning">本周新增</BadgeTag>
-        <BadgeTag v-if="item.source || item.source_category" variant="neutral">
-          {{ (item.source?.icon ? item.source.icon + ' ' : '') + (item.source?.name || item.source_category) }}
-        </BadgeTag>
-        <BadgeTag v-if="item.question?.subject || item.subject" variant="subject">
-          {{ item.subject?.name || item.question?.subject?.name }}
-        </BadgeTag>
-        <BadgeTag v-if="paperLabel(item.question)" variant="year">{{ paperLabel(item.question) }}</BadgeTag>
-        <BadgeTag
-          v-if="item.custom_image"
-          variant="primary"
-          class="cursor-pointer spring-press"
-          @click="$emit('preview-image', item.custom_image, '📸 错题拍照原图预览')"
-          title="点击直接快速放大查看错题拍照原图"
+    <!-- 顶行：题号 + 学科 + 错因 + 单圆点掌握度 + 轻量幽灵操作 -->
+    <div class="flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex flex-wrap items-center gap-2 min-w-0 text-xs">
+        <button
+          type="button"
+          class="font-mono tabular-nums text-xs font-semibold text-ink-primary dark:text-dark-ink-primary hover:underline shrink-0"
+          @click="$emit('navigate-detail', item.id)"
         >
-          📸 包含拍照原图
-        </BadgeTag>
+          {{ item.question?.question_number ? `[${item.question.question_number}]` : `#${item.id}` }}
+        </button>
 
-        <!-- 答案录入状态标识 -->
+        <span class="text-ink-secondary dark:text-dark-ink-secondary truncate max-w-[160px]">
+          {{ subjectOrSourceLabel }}
+        </span>
+
         <span
-          v-if="answerPreview.hasAnswer"
-          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 text-xs font-semibold border border-emerald-500/20"
-          title="本题已录入参考答案与解析，可在卡片底部快速展开预览"
+          v-if="item.error_reason_type_display"
+          class="px-2 py-0.5 rounded-md bg-surface-inset dark:bg-dark-surface-inset text-ink-secondary dark:text-dark-ink-secondary whitespace-nowrap"
         >
-          ✓ 已录答案
+          {{ stripLeadingEmoji(item.error_reason_type_display) }}
         </span>
+
+        <!-- 单一状态点 + 已去 Emoji 的掌握度文本（修复 • 🔴 双红点） -->
         <span
-          v-else
-          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/[0.03] text-apple-gray-400 text-xs font-medium border border-black/[0.06]"
-          title="本题尚待补充参考答案"
+          class="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          :class="
+            item.is_resolved
+              ? 'text-status-mounted-text dark:text-dark-status-mounted-text'
+              : 'text-ink-muted dark:text-dark-ink-muted'
+          "
         >
-          ○ 待录答案
-        </span>
-
-        <span class="text-xs sm:text-sm text-apple-gray-600 font-medium ml-1">
-          掌握度: <span class="text-apple-gray-900 font-semibold">{{ item.mastery_level_display }}</span>
-        </span>
-
-        <span class="text-xs text-apple-gray-500 font-mono">
-          (做错 {{ item.error_count }} 次 · 复习 {{ item.review_count }} 次)
+          <span
+            class="w-1.5 h-1.5 rounded-full shrink-0"
+            :class="masteryDotClass"
+            aria-hidden="true"
+          ></span>
+          <span>{{ cleanMasteryLabel }}</span>
         </span>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1 shrink-0">
         <button
           type="button"
+          class="w-7 h-7 inline-flex items-center justify-center rounded-md transition-colors"
+          :class="
+            item.is_starred
+              ? 'text-status-draft-text dark:text-dark-status-draft-text bg-status-draft-bg dark:bg-dark-status-draft-bg'
+              : 'text-ink-muted dark:text-dark-ink-muted hover:text-ink-primary dark:hover:text-dark-ink-primary hover:bg-surface-inset dark:hover:bg-dark-surface-inset'
+          "
+          :title="item.is_starred ? '取消星标' : '设为重点星标'"
+          :aria-label="item.is_starred ? '取消星标' : '设为重点星标'"
+          :aria-pressed="item.is_starred"
           @click="$emit('toggle-star', item)"
-          class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 spring-press"
-          :class="item.is_starred ? 'text-amber-700 bg-amber-500/15 border border-amber-500/30' : 'text-apple-gray-600 hover:text-apple-gray-900 hover:bg-black/[0.04]'"
-          title="重点星标关注"
         >
-          <svg class="w-3.5 h-3.5" :fill="item.is_starred ? 'currentColor' : 'none'" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-          </svg>
-          <span>{{ item.is_starred ? '已标星' : '标星' }}</span>
+          <Star class="w-3.5 h-3.5" :class="item.is_starred ? 'fill-current' : ''" :stroke-width="1.5" aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap"
+          :class="
+            item.is_resolved
+              ? 'bg-status-mounted-bg dark:bg-dark-status-mounted-bg text-status-mounted-text dark:text-dark-status-mounted-text'
+              : 'text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary hover:bg-surface-inset dark:hover:bg-dark-surface-inset'
+          "
+          @click="$emit('toggle-resolve', item)"
+        >
+          <CheckCircle2 v-if="item.is_resolved" class="w-3.5 h-3.5 shrink-0" :stroke-width="1.5" aria-hidden="true" />
+          <span>{{ item.is_resolved ? '已攻克' : '标记攻克' }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-xs font-medium text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary hover:bg-surface-inset dark:hover:bg-dark-surface-inset transition-colors whitespace-nowrap"
+          @click="$emit('navigate-detail', item.id)"
+        >
+          <span>详情</span>
+          <ArrowRight class="w-3.5 h-3.5 shrink-0" :stroke-width="1.5" aria-hidden="true" />
         </button>
       </div>
     </div>
 
-    <!-- 题干摘要与原图缩略图 -->
-    <div class="flex flex-col sm:flex-row items-start justify-between gap-4">
-      <div class="flex-1 space-y-2.5 min-w-0">
+    <!-- 题干、可自测选项与原图缩略 -->
+    <div class="flex flex-col sm:flex-row items-start gap-4">
+      <div class="min-w-0 flex-1 space-y-3">
         <div
+          class="min-w-0 overflow-x-auto overflow-y-hidden py-0.5 cursor-pointer"
+          title="点击查看错题详情与复盘记录"
           @click="$emit('navigate-detail', item.id)"
-          class="group block text-sm sm:text-base text-apple-gray-900 leading-relaxed font-normal hover:text-apple-blue transition-colors cursor-pointer"
-          title="点击查看错题详情与原卷演算"
         >
-          <span v-if="item.question?.question_number" class="font-bold text-apple-gray-800 mr-1.5 font-mono">
-            [{{ item.question.question_number }}]
-          </span>
           <FormulaRenderer
             :content="item.question ? item.question.content : item.custom_content"
-            class="inline-block align-top w-full group-hover:text-apple-blue transition-colors"
+            class="mistake-formula-content text-[15px] text-ink-primary dark:text-dark-ink-primary leading-[1.75]"
           />
         </div>
 
-        <!-- 关联选择题选项预览（展开参考答案时自动高亮正确项，收起时不剧透） -->
-        <div
+        <!-- 选择题即时自测 -->
+        <ChoiceOptionsList
           v-if="item.question?.options && Object.keys(item.question.options).length > 0"
-          class="pt-1 select-text"
-          @click.stop
-        >
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5">
-            <div
-              v-for="(val, key) in item.question.options"
-              :key="key"
-              class="flex items-start gap-2.5 p-2 sm:p-2.5 rounded-xl border transition-all text-xs sm:text-sm"
-              :class="[
-                isOptionCorrect(key)
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-950 font-medium shadow-xs'
-                  : 'bg-black/[0.02] border-black/[0.05] text-apple-gray-800 hover:bg-black/[0.04]'
-              ]"
-            >
-              <span
-                class="w-6 h-6 rounded-lg font-bold flex items-center justify-center shrink-0 text-xs font-mono transition-colors"
-                :class="[
-                  isOptionCorrect(key)
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'bg-white border border-black/[0.08] text-apple-gray-900 shadow-xs'
-                ]"
-              >
-                {{ key }}
-              </span>
-              <FormulaRenderer :content="val" class="flex-1 pt-0.5 leading-relaxed break-words" />
-              <span
-                v-if="isOptionCorrect(key)"
-                class="text-xs font-semibold text-emerald-700 shrink-0 self-center px-1.5 py-0.5 rounded bg-emerald-500/20"
-              >
-                ✓ 正确
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 错因反思与做题卡点 -->
-        <div v-if="item.my_mistake_detail || item.takeaway_notes" class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-          <div v-if="item.my_mistake_detail" class="p-3.5 rounded-xl bg-black/[0.02] border border-black/[0.04] text-xs sm:text-sm space-y-1">
-            <span class="font-bold text-apple-gray-900 block tracking-tight">做题卡点与错因</span>
-            <FormulaRenderer :content="item.my_mistake_detail" class="text-apple-gray-800 leading-relaxed" />
-          </div>
-
-          <div v-if="item.takeaway_notes" class="p-3.5 rounded-xl bg-blue-500/5 border border-blue-500/10 text-xs sm:text-sm space-y-1">
-            <span class="font-bold text-apple-blue block tracking-tight">避坑心得与核心结论</span>
-            <FormulaRenderer :content="item.takeaway_notes" class="text-apple-gray-800 leading-relaxed" />
-          </div>
-        </div>
+          :options="item.question.options"
+          :question-type="item.question.question_type"
+          :answer="item.question.answer"
+          :custom-answer="item.custom_answer"
+          :answer-revealed="answerExpanded"
+          compact
+        />
       </div>
 
-      <!-- 右侧拍照原图缩略图 -->
-      <div
+      <!-- 紧凑拍照原图缩略 -->
+      <button
         v-if="item.custom_image"
-        @click="$emit('preview-image', item.custom_image, '📸 错题拍照原图预览')"
-        class="relative group/img shrink-0 w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden border border-black/[0.08] bg-black/[0.02] p-1 cursor-zoom-in shadow-xs hover:shadow-apple-md transition-all spring-press select-none"
-        title="点击快速放大查看错题拍照原图"
+        type="button"
+        class="shrink-0 w-16 h-16 rounded-lg overflow-hidden border border-border-subtle dark:border-dark-border-subtle bg-surface-canvas dark:bg-dark-surface-canvas p-1 hover:border-border-strong dark:hover:border-dark-border-strong transition-colors cursor-zoom-in"
+        title="点击放大查看错题拍照原图"
+        @click.stop="$emit('preview-image', item.custom_image, '错题拍照原图预览')"
       >
         <img
           :src="item.custom_image"
-          class="w-full h-full object-cover rounded-lg group-hover/img:scale-105 transition-transform duration-200"
+          class="w-full h-full object-cover rounded"
           alt="错题拍照原图"
         />
-        <div class="absolute inset-0 bg-black/40 opacity-0 group-hover/img:opacity-100 transition-opacity rounded-xl flex flex-col items-center justify-center text-white text-[10px] font-semibold gap-0.5 pointer-events-none">
-          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          <span>放大原图</span>
-        </div>
-        <span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/60 backdrop-blur-xs text-white text-[9px] font-mono leading-none">
-          📸 手迹
-        </span>
-      </div>
+      </button>
     </div>
 
-    <!-- 底部周度复盘状态与操作 -->
-    <div class="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-black/[0.05] text-xs sm:text-sm">
-      <div class="flex items-center gap-3 text-apple-gray-600">
-        <span class="flex items-center gap-1 font-mono">
-          <span class="text-apple-gray-500">录入:</span>
-          <span class="text-apple-gray-800">{{ item.created_date || item.created_at }}</span>
-        </span>
-        <span class="text-black/10">•</span>
-        <span class="flex items-center gap-1.5">
-          <span class="text-apple-gray-500">攻坚状态:</span>
-          <span v-if="item.is_resolved" class="inline-flex items-center gap-1 text-apple-green font-semibold">
-            <span class="w-1.5 h-1.5 rounded-full bg-apple-green"></span>
-            已彻底攻克
-          </span>
-          <span v-else class="inline-flex items-center gap-1 text-apple-orange font-semibold">
-            <span class="w-1.5 h-1.5 rounded-full bg-apple-orange"></span>
-            待周末复盘攻坚
-          </span>
-        </span>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <button
-          type="button"
-          @click="$emit('toggle-resolve', item)"
-          class="apple-pill-btn font-semibold"
-          :class="item.is_resolved ? 'bg-black/[0.06] text-apple-gray-700 hover:bg-black/[0.09]' : 'bg-apple-blue text-white hover:bg-apple-blue-hover'"
-        >
-          {{ item.is_resolved ? '移回待复盘' : '标记已攻克' }}
-        </button>
-        <router-link
-          v-if="item.question"
-          :to="`/questions/${item.question.id}`"
-          class="apple-btn-secondary apple-btn-sm text-xs font-semibold"
-        >
-          真题推导 →
-        </router-link>
-        <button
-          type="button"
-          @click="$emit('navigate-detail', item.id)"
-          class="apple-btn-primary apple-btn-sm text-xs font-semibold"
-        >
-          <span>{{ item.custom_image ? '📸 详情与原图' : '错题详情' }}</span>
-          <span>→</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- 列表卡片内折叠预览参考答案与推导 -->
+    <!-- 折叠参考答案预览（已去掉上方多余横向分割线） -->
     <MistakeAnswerPreview
       :preview="answerPreview"
       :expanded="answerExpanded"
       @toggle="$emit('toggle-answer', item.id)"
       @preview-image="(url, title) => $emit('preview-image', url, title)"
     />
-  </GlassCard>
+  </article>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { ArrowRight, CheckCircle2, Star } from 'lucide-vue-next'
 import type { MistakeRecord } from '@/types'
-import { paperLabel } from '@/utils/paper'
-import {
-  isMistakeOptionCorrect,
-  type MistakeAnswerPreview as MistakeAnswerPreviewData,
-} from '@/utils/mistakeAnswer'
-import GlassCard from '@/components/common/GlassCard.vue'
-import BadgeTag from '@/components/common/BadgeTag.vue'
+import type { MistakeAnswerPreview as MistakeAnswerPreviewData } from '@/utils/mistakeAnswer'
+import { stripLeadingEmoji } from '@/utils/choiceCheck'
 import FormulaRenderer from '@/components/common/FormulaRenderer.vue'
+import ChoiceOptionsList from '@/components/questions/ChoiceOptionsList.vue'
 import MistakeAnswerPreview from '@/components/mistakes/MistakeAnswerPreview.vue'
 
 const props = defineProps<{
@@ -251,7 +167,42 @@ defineEmits<{
   'toggle-answer': [id: number]
 }>()
 
-function isOptionCorrect(key: string | number): boolean {
-  return isMistakeOptionCorrect(props.item, key, props.answerExpanded)
-}
+const subjectOrSourceLabel = computed(() =>
+  stripLeadingEmoji(
+    props.item.subject?.name ||
+      props.item.question?.subject?.name ||
+      props.item.source?.name ||
+      props.item.source_category ||
+      '未分类'
+  )
+)
+
+const cleanMasteryLabel = computed(() =>
+  stripLeadingEmoji(props.item.mastery_level_display)
+)
+
+const masteryDotClass = computed(() => {
+  if (props.item.is_resolved || props.item.mastery_level === 3) {
+    return 'bg-status-mounted-text dark:bg-dark-status-mounted-text'
+  }
+  if (props.item.mastery_level === 0) {
+    return 'bg-danger-text dark:bg-dark-danger-text'
+  }
+  return 'bg-status-draft-text dark:bg-dark-status-draft-text'
+})
 </script>
+
+<style scoped>
+.mistake-formula-content :deep(p) {
+  margin-bottom: 0.35rem;
+}
+
+.mistake-formula-content :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.mistake-formula-content :deep(.katex-display-wrapper) {
+  overflow-x: auto;
+  max-width: 100%;
+}
+</style>

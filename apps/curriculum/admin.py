@@ -7,7 +7,7 @@ from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.db import models
 
-from apps.common.admin_utils import TenantIsolationAdminMixin, PublicCurriculumAdminMixin
+from apps.common.admin_utils import TenantIsolationAdminMixin
 from apps.common.services.single_user_service import is_single_user_mode
 from .filters import ChapterCascadeListFilter
 from .models import Subject, Chapter, KnowledgePoint, MindMap, SubjectQuestionType
@@ -22,16 +22,16 @@ class SubjectQuestionTypeInline(admin.TabularInline):
 
 
 @admin.register(Subject)
-class SubjectAdmin(PublicCurriculumAdminMixin, admin.ModelAdmin):
-    list_display = ["id", "name", "code", "order", "get_managed_by_display", "get_chapter_count", "get_question_count", "created_at"]
+class SubjectAdmin(TenantIsolationAdminMixin, admin.ModelAdmin):
+    user_field_name = "owner"
+    list_display = ["id", "name", "code", "order", "get_chapter_count", "get_question_count", "created_at"]
     list_editable = ["order"]
     search_fields = ["name", "code"]
-    filter_horizontal = ["managed_by"]
+    autocomplete_fields = ["owner"]
     inlines = [SubjectQuestionTypeInline]
 
-
     def get_queryset(self, request):
-        return super().get_queryset(request).prefetch_related("managed_by").annotate(
+        return super().get_queryset(request).select_related("owner").annotate(
             annotated_chapter_count=models.Count("chapters", distinct=True),
             annotated_question_count=models.Count("questions", distinct=True),
         )
@@ -39,9 +39,9 @@ class SubjectAdmin(PublicCurriculumAdminMixin, admin.ModelAdmin):
     fieldsets = (
         ("📚 科目基本信息", {
             "fields": (
+                "owner",
                 "name",
                 ("code", "order"),
-                "managed_by",
             )
         }),
         ("📝 附加说明", {
@@ -49,12 +49,6 @@ class SubjectAdmin(PublicCurriculumAdminMixin, admin.ModelAdmin):
             "fields": ("description",),
         }),
     )
-
-    def get_list_display(self, request):
-        displays = list(super().get_list_display(request))
-        if is_single_user_mode():
-            displays = [d for d in displays if d != "get_managed_by_display"]
-        return displays
 
     def get_fieldsets(self, request, obj=None):
         if is_single_user_mode():
@@ -71,120 +65,6 @@ class SubjectAdmin(PublicCurriculumAdminMixin, admin.ModelAdmin):
                 }),
             )
         return self.fieldsets
-
-    def changelist_view(self, request, extra_context=None):
-        extra_context = extra_context or {}
-        extra_context["single_user_mode"] = is_single_user_mode()
-        return super().changelist_view(request, extra_context=extra_context)
-
-    def has_add_permission(self, request):
-        """严格守卫：只有超级管理员可以添加学科"""
-        return bool(request.user and request.user.is_superuser)
-
-    def has_delete_permission(self, request, obj=None):
-        """严格守卫：只有超级管理员可以删除学科"""
-        return bool(request.user and request.user.is_superuser)
-
-    def get_managed_by_display(self, obj):
-        teachers = obj.managed_by.all()
-        if not teachers:
-            return format_html('<span class="text-muted" style="font-size:12px;">未分配 (仅管理员)</span>')
-        badges = [
-            format_html('<span class="badge" style="background:#0ea5e9; color:#fff; font-size:11px; margin-right:4px;"><i class="fas fa-chalkboard-teacher"></i> {}</span>', t.username)
-            for t in teachers
-        ]
-        return mark_safe("".join(badges))
-    get_managed_by_display.short_description = "授权教研人员"
-
-    def get_urls(self):
-        urls = super().get_urls()
-        from django.urls import path
-        custom_urls = [
-            path(
-                "assignment-dashboard/",
-                self.admin_site.admin_view(self.subject_assignment_view),
-                name="curriculum_subject_assignment",
-            ),
-        ]
-        return custom_urls + urls
-
-    def subject_assignment_view(self, request):
-        """教研组真题库科目授权可视化管理矩阵视图 (仅限超级管理员)"""
-        from django.core.exceptions import PermissionDenied
-        from django.shortcuts import redirect
-        from django.contrib import messages
-        from django.template.response import TemplateResponse
-        from django.contrib.auth import get_user_model
-        from django.db import models, transaction
-
-        if is_single_user_mode():
-            raise PermissionDenied("单用户模式下已禁用教研组多用户授权矩阵。")
-        if not request.user.is_superuser:
-            raise PermissionDenied("【权限拦截】只有系统超级管理员拥有配置教研人员学科授权的权限！")
-
-        User = get_user_model()
-
-        # 1. 查询所有教研人员（属于 学科教研组 或 is_staff=True 的非超管用户）
-        teachers = (
-            User.objects.filter(
-                models.Q(groups__name="学科教研组") | models.Q(is_staff=True)
-            )
-            .exclude(is_superuser=True)
-            .distinct()
-            .order_by("id")
-        )
-
-        # 2. 查询所有学科
-        subjects = Subject.objects.all().prefetch_related("managed_by", "chapters", "questions").order_by("order", "id")
-
-        # 3. 处理 POST 矩阵一键更新
-        if request.method == "POST":
-            with transaction.atomic():
-                for subj in subjects:
-                    selected_teacher_ids = request.POST.getlist(f"subject_{subj.id}_teachers")
-                    subj.managed_by.set(selected_teacher_ids)
-            messages.success(request, "🎉 成功更新教研组真题库科目授权矩阵配置！MCP 智能体服务端权限守卫已实时同步生效。")
-            return redirect("admin:curriculum_subject_assignment")
-
-        # 4. 构建可视化矩阵行数据
-        matrix_rows = []
-        assigned_subjects_count = 0
-
-        for subj in subjects:
-            assigned_ids = set(subj.managed_by.values_list("id", flat=True))
-            if assigned_ids:
-                assigned_subjects_count += 1
-
-            cols = []
-            for t in teachers:
-                cols.append({
-                    "teacher": t,
-                    "is_assigned": t.id in assigned_ids,
-                })
-
-            matrix_rows.append({
-                "subject": subj,
-                "question_count": subj.questions.count(),
-                "chapter_count": subj.chapters.count(),
-                "assigned_teachers_count": len(assigned_ids),
-                "teacher_cols": cols,
-            })
-
-        subjects_count = len(subjects)
-        teachers_count = len(teachers)
-        unassigned_subjects_count = subjects_count - assigned_subjects_count
-
-        context = {
-            **self.admin_site.each_context(request),
-            "title": "教研组真题库科目授权可视化管理矩阵",
-            "subjects_count": subjects_count,
-            "teachers_count": teachers_count,
-            "assigned_subjects_count": assigned_subjects_count,
-            "unassigned_subjects_count": unassigned_subjects_count,
-            "teachers": teachers,
-            "matrix_rows": matrix_rows,
-        }
-        return TemplateResponse(request, "admin/curriculum/subject_assignment.html", context)
 
     def get_chapter_count(self, obj):
         count = getattr(obj, "annotated_chapter_count", None)
@@ -211,9 +91,10 @@ class SubChapterInline(admin.TabularInline):
 
 
 @admin.register(Chapter)
-class ChapterAdmin(PublicCurriculumAdminMixin, admin.ModelAdmin):
+class ChapterAdmin(TenantIsolationAdminMixin, admin.ModelAdmin):
+    owner_lookup = "subject__owner"
     list_per_page = 30
-    list_select_related = ["subject", "parent"]
+    list_select_related = ["subject", "subject__owner", "parent"]
     list_display = ["id", "chapter_hierarchy_display", "subject", "parent", "order", "get_kp_count", "get_question_count", "created_at"]
     list_filter = ["subject"]
     list_editable = ["order"]
@@ -292,8 +173,9 @@ class ChapterAdmin(PublicCurriculumAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(KnowledgePoint)
-class KnowledgePointAdmin(PublicCurriculumAdminMixin, admin.ModelAdmin):
-    list_select_related = ["chapter", "chapter__subject"]
+class KnowledgePointAdmin(TenantIsolationAdminMixin, admin.ModelAdmin):
+    owner_lookup = "chapter__subject__owner"
+    list_select_related = ["chapter", "chapter__subject", "chapter__subject__owner"]
     list_display = [
         "id",
         "name",
@@ -441,7 +323,7 @@ class KnowledgePointAdmin(PublicCurriculumAdminMixin, admin.ModelAdmin):
 
 @admin.register(MindMap)
 class MindMapAdmin(TenantIsolationAdminMixin, admin.ModelAdmin):
-    allow_public_null = True
+    allow_public_null = False
     list_display = ["id", "title", "subject", "get_node_count_badge", "is_default", "created_at", "updated_at"]
     list_filter = ["subject", "is_default"]
     search_fields = ["title", "description"]
@@ -469,7 +351,8 @@ class MindMapAdmin(TenantIsolationAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(SubjectQuestionType)
-class SubjectQuestionTypeAdmin(PublicCurriculumAdminMixin, admin.ModelAdmin):
+class SubjectQuestionTypeAdmin(TenantIsolationAdminMixin, admin.ModelAdmin):
+    owner_lookup = "subject__owner"
     list_display = ["id", "subject", "order", "code", "name", "score_default", "is_active", "get_question_count", "updated_at"]
     list_editable = ["order", "is_active"]
     list_filter = ["subject", "is_active"]

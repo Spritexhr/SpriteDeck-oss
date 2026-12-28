@@ -15,9 +15,13 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
+from apps.cartridges.models import CartridgeReleaseQuestion
+from apps.cartridges.services.scope_service import get_visible_releases, normalize_subject_tag
 from apps.common.schemas import SchemaValidationError, parse_json_body, parse_query_params
 from apps.common.services.recycle_service import recycle_delete
+from apps.common.views_auth import login_required_api
 from apps.curriculum.models import Chapter, Subject
+from apps.questions.models import ExamQuestion
 from .models import MistakeRecord, MistakeSource
 from .schemas import (
     MistakeListQuery,
@@ -25,6 +29,7 @@ from .schemas import (
     MistakeReviewPayload,
     MistakeSourceCreatePayload,
     MistakeSourceUpdatePayload,
+    VALID_REASON_TYPES,
     get_start_of_week,
     serialize_mistake,
     serialize_mistake_source,
@@ -47,8 +52,19 @@ def _get_user_mistake(user, m_id: int, *, detailed: bool = False) -> MistakeReco
     qs = MistakeRecord.objects
     if detailed:
         qs = qs.select_related(
-            "subject", "source", "question__subject", "question__chapter__parent", "question__paper__category"
-        ).prefetch_related("knowledge_points")
+            "subject",
+            "source",
+            "question__owner",
+            "question__subject",
+            "question__chapter__parent",
+            "question__paper__category",
+            "cartridge_question__release__cartridge__owner",
+            "cartridge_question__paper",
+            "cartridge_question__chapter__parent",
+            "cartridge_question__raw_image_blob",
+            "cartridge_question__image_blob",
+            "cartridge_question__answer_image_blob",
+        ).prefetch_related("knowledge_points", "question__knowledge_points", "cartridge_question__knowledge_points")
     if not user.is_superuser:
         qs = qs.filter(user=user)
     return qs.get(id=m_id)
@@ -67,8 +83,21 @@ def api_list_mistakes(request):
         return JsonResponse({"total": 0, "page": 1, "num_pages": 1, "results": []})
 
     qs = MistakeRecord.objects.select_related(
-        "subject", "source", "question__subject", "question__chapter__parent", "question__paper__category"
-    ).prefetch_related("knowledge_points").filter(user=user)
+        "subject",
+        "source",
+        "question__owner",
+        "question__subject",
+        "question__chapter__parent",
+        "question__paper__category",
+        "cartridge_question__release__cartridge__owner",
+        "cartridge_question__paper",
+        "cartridge_question__chapter__parent",
+        "cartridge_question__raw_image_blob",
+        "cartridge_question__image_blob",
+        "cartridge_question__answer_image_blob",
+    ).prefetch_related(
+        "knowledge_points", "question__knowledge_points", "cartridge_question__knowledge_points"
+    ).filter(user=user)
 
     start_of_week = get_start_of_week()
 
@@ -108,6 +137,12 @@ def api_list_mistakes(request):
         if query.subject.isdigit():
             s_id = int(query.subject)
             qs = qs.filter(models.Q(subject_id=s_id) | models.Q(question__subject_id=s_id))
+        elif query.subject.startswith("crg-") and query.subject[4:].isdigit():
+            rel_id = int(query.subject[4:])
+            qs = qs.filter(
+                models.Q(cartridge_question__release_id=rel_id)
+                | models.Q(question_snapshot__release_id=rel_id)
+            )
         else:
             qs = qs.filter(
                 models.Q(subject__name__icontains=query.subject)
@@ -459,3 +494,199 @@ def api_manage_mistake_source(request, s_id):
 
     count = source.mistakes.filter(user=user).count() if not user.is_superuser else source.mistakes.count()
     return JsonResponse(serialize_mistake_source(source, user, count, include_order=False))
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+@login_required_api
+def api_create_mistake_from_question(request):
+    """
+    一键从本人私有题或已插卡带快照题记为错题。
+    卡带题自动落盘完整 question_snapshot，拔卡/卸载后仍 100% 完整可读。
+    """
+    user = request.user
+    try:
+        payload = json.loads(request.body.decode("utf-8")) if request.body else {}
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({"error": "无效的 JSON 请求体"}, status=400)
+    if not isinstance(payload, dict):
+        return JsonResponse({"error": "JSON 请求体必须为对象"}, status=400)
+
+    ref_id = str(payload.get("ref_id") or "").strip()
+    raw_q_id = payload.get("question_id")
+    raw_crq_id = payload.get("cartridge_question_id")
+
+    target_kind = None
+    target_pk = None
+    if ref_id:
+        if ref_id.startswith("crq-") and ref_id[4:].isdigit():
+            target_kind = "crq"
+            target_pk = int(ref_id[4:])
+        elif ref_id.isdigit():
+            target_kind = "q"
+            target_pk = int(ref_id)
+        else:
+            return JsonResponse({"error": f"无效的 ref_id: {ref_id}"}, status=400)
+    elif raw_crq_id not in (None, "") and str(raw_crq_id).isdigit():
+        target_kind = "crq"
+        target_pk = int(raw_crq_id)
+    elif raw_q_id not in (None, "") and str(raw_q_id).isdigit():
+        target_kind = "q"
+        target_pk = int(raw_q_id)
+    else:
+        return JsonResponse({"error": "请提供 ref_id、question_id 或 cartridge_question_id"}, status=400)
+
+    error_reason_type = (payload.get("error_reason_type") or "CONCEPT").strip()
+    if error_reason_type not in VALID_REASON_TYPES:
+        error_reason_type = "CONCEPT"
+    my_mistake_detail = payload.get("my_mistake_detail") or ""
+    takeaway_notes = payload.get("takeaway_notes") or ""
+    is_starred = bool(payload.get("is_starred", False))
+
+    # 解析错题来源 (严格限定本人私有来源)
+    src_obj = None
+    src_cat = (payload.get("source_category") or "").strip()
+    raw_source_id = payload.get("source_id")
+    if raw_source_id not in (None, "", 0, "0"):
+        if not str(raw_source_id).isdigit():
+            return JsonResponse({"error": "无效的 source_id"}, status=400)
+        src_obj = MistakeSource.objects.filter(id=int(raw_source_id), user=user).first()
+        if not src_obj:
+            return JsonResponse({"error": "错题来源不存在或无权绑定"}, status=404)
+        src_cat = src_obj.name
+
+    type_display_map = dict(ExamQuestion.TYPE_CHOICES)
+
+    if target_kind == "crq":
+        releases = get_visible_releases(user, scope_mode="all")
+        release_ids = [r.id for r in releases]
+        crq = (
+            CartridgeReleaseQuestion.objects.select_related(
+                "release__cartridge__owner",
+                "paper",
+                "chapter__parent",
+                "raw_image_blob",
+                "image_blob",
+                "answer_image_blob",
+            )
+            .prefetch_related("knowledge_points")
+            .filter(id=target_pk, release_id__in=release_ids)
+            .first()
+        )
+        if not crq:
+            return JsonResponse({"error": "卡带题目不存在或未挂载对应卡带"}, status=404)
+
+        rel = crq.release
+        cartridge = rel.cartridge
+        from_cartridge = {
+            "cartridge_id": cartridge.id,
+            "cartridge_title": cartridge.title,
+            "version": rel.version,
+            "subject_tag": cartridge.subject_tag,
+            "subject_name": cartridge.subject_name,
+            "author_username": cartridge.owner.username if cartridge.owner_id else "",
+            "cover_icon": cartridge.cover_icon,
+            "cover_color": cartridge.cover_color,
+        }
+        snapshot = {
+            "id": f"crq-{crq.id}",
+            "ref_id": f"crq-{crq.id}",
+            "uid": str(crq.source_uid),
+            "cartridge_question_id": crq.id,
+            "subject": {
+                "id": None,
+                "name": cartridge.subject_name,
+                "code": cartridge.subject_tag,
+            },
+            "chapter": {
+                "id": f"crc-{crq.chapter.id}",
+                "name": crq.chapter.name,
+                "parent_name": crq.chapter.parent.name if crq.chapter.parent else None,
+            } if crq.chapter else None,
+            "year": crq.year,
+            "paper": {
+                "id": crq.paper_id,
+                "category_name": crq.paper.category_name,
+                "sequence": crq.paper.sequence,
+            } if crq.paper else None,
+            "page": crq.page,
+            "question_number": crq.question_number,
+            "question_type": crq.question_type,
+            "question_type_display": crq.question_type_display or type_display_map.get(
+                crq.question_type, crq.question_type
+            ),
+            "score": str(crq.score),
+            "difficulty": crq.difficulty,
+            "content": crq.content,
+            "options": crq.options or {},
+            "sub_questions": crq.sub_questions or [],
+            "raw_image": crq.raw_image_blob.url if crq.raw_image_blob else None,
+            "image": crq.image_blob.url if crq.image_blob else None,
+            "answer_image": crq.answer_image_blob.url if crq.answer_image_blob else None,
+            "answer": crq.answer or "",
+            "analysis": crq.analysis or "",
+            "trap_analysis": crq.trap_analysis or "",
+            "source": crq.source or "",
+            "truncation_type": crq.truncation_type or "NONE",
+            "knowledge_points": [
+                {
+                    "id": f"crk-{kp.id}",
+                    "name": kp.name,
+                    "importance": kp.importance,
+                    "frequency": kp.frequency,
+                }
+                for kp in crq.knowledge_points.all()
+            ],
+            "from_cartridge": from_cartridge,
+        }
+
+        norm_tag = normalize_subject_tag(cartridge.subject_tag or cartridge.subject_name)
+        matched_subject = None
+        if norm_tag:
+            matched_subject = Subject.objects.filter(
+                owner=user, code__iexact=norm_tag
+            ).first()
+        if not matched_subject and cartridge.subject_name:
+            matched_subject = Subject.objects.filter(
+                owner=user, name=cartridge.subject_name
+            ).first()
+
+        mistake = MistakeRecord.objects.create(
+            user=user,
+            cartridge_question=crq,
+            question_snapshot=snapshot,
+            subject=matched_subject,
+            source=src_obj,
+            source_category=src_cat,
+            error_reason_type=error_reason_type,
+            my_mistake_detail=my_mistake_detail,
+            takeaway_notes=takeaway_notes,
+            is_starred=is_starred,
+        )
+    else:
+        q = (
+            ExamQuestion.objects.select_related("subject")
+            .prefetch_related("knowledge_points")
+            .filter(id=target_pk, owner=user, is_active=True)
+            .first()
+        )
+        if not q:
+            return JsonResponse({"error": "题目不存在或无权操作"}, status=404)
+
+        mistake = MistakeRecord.objects.create(
+            user=user,
+            question=q,
+            subject=q.subject,
+            source=src_obj,
+            source_category=src_cat,
+            error_reason_type=error_reason_type,
+            my_mistake_detail=my_mistake_detail,
+            takeaway_notes=takeaway_notes,
+            is_starred=is_starred,
+        )
+        kps = list(q.knowledge_points.all())
+        if kps:
+            mistake.knowledge_points.set(kps)
+
+    mistake = _get_user_mistake(user, mistake.id, detailed=True)
+    return JsonResponse({"success": True, "mistake": serialize_mistake(mistake)}, status=201)

@@ -7,6 +7,7 @@
 """
 import datetime
 import logging
+import uuid
 from collections import defaultdict, deque
 from decimal import Decimal
 
@@ -316,6 +317,8 @@ def _serialize_value(field, obj):
         return str(value)
     if isinstance(value, datetime.timedelta):
         return value.total_seconds()
+    if isinstance(value, uuid.UUID):
+        return str(value)
     return value
 
 
@@ -338,7 +341,10 @@ def _capture_relinks(collector):
                 if pk is None or old is None or pk in seen:
                     continue
                 seen.add(pk)
-                pairs.append({"pk": pk, "old": old})
+                pairs.append({
+                    "pk": str(pk) if isinstance(pk, uuid.UUID) else pk,
+                    "old": str(old) if isinstance(old, uuid.UUID) else old,
+                })
         if pairs:
             relinks.append({
                 "model": field.model._meta.label,
@@ -534,31 +540,24 @@ def _visible_batches(user):
 
 
 def _can_restore(user, batch):
-    """恢复与列表同一可见性：非超级管理员只能恢复自己删除的批次。"""
-    if not getattr(user, "is_authenticated", False):
-        return False, "用户未登录或身份凭证无效"
-
-    if not user.is_superuser and batch.actor_id != user.id:
-        return False, "无权恢复该批次。只能恢复自己删除的批次，管理员或其他人删除的批次不会写入。"
-
-    model = apps.get_model(batch.root_model)
-    perm_code = f"{model._meta.app_label}.delete_{model._meta.model_name}"
-    if not user.is_superuser and not user.has_perm(perm_code):
-        return False, f"【权限拒绝】用户 '{user.username}' 缺少 '{perm_code}'，不能恢复该批次"
+    """二元权限模型恢复校验：超管可恢复全部；普通用户仅可恢复自己删除且归属自己的批次。"""
+    if not getattr(user, "is_authenticated", False) or not getattr(user, "is_active", False):
+        return False, "用户未登录或账号已被禁用"
 
     if user.is_superuser:
         return True, ""
 
+    if batch.actor_id != user.id:
+        return False, "无权恢复该批次。只能恢复自己删除的批次，管理员或其他人删除的批次不会写入。"
+
+    if batch.owner_id and batch.owner_id == user.id:
+        return True, ""
+
     if batch.root_model in PERSONAL_ROOT_MODELS:
-        if batch.owner_id and batch.owner_id == user.id:
-            return True, ""
         return False, "无权恢复不属于自己的记录"
 
-    if batch.root_model == SUBJECT_ROOT_MODEL:
-        return False, "恢复科目仅限超级管理员"
-
     if not batch.subject_id:
-        return False, "无法确认学科管辖，仅超级管理员可恢复该批次"
+        return False, "无法确认记录归属，仅超级管理员可恢复该批次"
 
     from apps.curriculum.models import Subject
     from apps.curriculum.services.subject_permission_service import check_user_subject_permission
@@ -573,7 +572,7 @@ def _can_restore(user, batch):
 
 
 def _extract_owner_id(instance):
-    for attr in ("user_id", "created_by_id"):
+    for attr in ("owner_id", "user_id", "created_by_id"):
         if not hasattr(instance, attr):
             continue
         value = getattr(instance, attr)

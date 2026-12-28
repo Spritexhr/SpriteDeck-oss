@@ -2,24 +2,34 @@
 """
 课程体系模型：科目 (Subject)、章节与模块 (Chapter)、核心考点 (KnowledgePoint)
 """
+import uuid
 from django.conf import settings
 from django.db import models
 
 
 class Subject(models.Model):
-    """科目模型 (如: 数学一、408计算机综合、思想政治理论、英语一、化工原理)"""
-    name = models.CharField("科目名称", max_length=50, unique=True, help_text="如: 数学一、408计算机基础综合、化工原理")
-    code = models.CharField("科目代号", max_length=30, blank=True, null=True, help_text="如: math1, cs408, politics")
+    """科目模型 (UGC 私有学科，通过规范化 code 标签跨卡带聚合)"""
+    uid = models.UUIDField(
+        "全局稳定标识",
+        default=uuid.uuid4,
+        unique=True,
+        editable=False,
+        db_index=True,
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="owned_subjects",
+        verbose_name="所属用户",
+        db_index=True,
+        help_text="学科归属用户，每位用户拥有独立的私有知识骨架",
+    )
+    name = models.CharField("科目名称", max_length=50, help_text="如: 数学一、408计算机基础综合、化工原理")
+    code = models.CharField("科目代号/聚合标签", max_length=30, blank=True, null=True, help_text="如: math1, math2, cs408, politics, chem803")
     description = models.TextField("科目说明", blank=True, null=True)
     order = models.PositiveIntegerField("排序权重", default=0, help_text="数字越小越靠前")
-    managed_by = models.ManyToManyField(
-        settings.AUTH_USER_MODEL,
-        blank=True,
-        related_name="managed_subjects",
-        verbose_name="授权教研人员",
-        help_text="被授权录入与维护本科目试题与考点的教研人员；超级管理员天然拥有全部学科的管辖权",
-        db_table="exams_subject_managed_by",
-    )
     created_at = models.DateTimeField("创建时间", auto_now_add=True)
     updated_at = models.DateTimeField("更新时间", auto_now=True)
 
@@ -28,6 +38,20 @@ class Subject(models.Model):
         verbose_name = "科目"
         verbose_name_plural = "科目列表"
         ordering = ["order", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "name"],
+                name="uniq_subject_owner_name",
+            )
+        ]
+
+    @property
+    def normalized_tag(self) -> str:
+        """用于跨卡带聚合的标准学科标签（优先规范化小写 code，回退 name）"""
+        raw = (self.code or "").strip().lower()
+        if raw:
+            return raw
+        return (self.name or "").strip().lower()
 
     def __str__(self):
         return self.name
@@ -35,6 +59,14 @@ class Subject(models.Model):
 
 class Chapter(models.Model):
     """章节/模块模型 (支持多级层级树)"""
+    uid = models.UUIDField(
+        "全局稳定标识",
+        default=uuid.uuid4,
+        unique=True,
+        editable=False,
+        db_index=True,
+    )
+    forked_from_uid = models.UUIDField("复刻来源 UID", null=True, blank=True, db_index=True)
     subject = models.ForeignKey(
         Subject, on_delete=models.CASCADE, related_name="chapters", verbose_name="所属科目"
     )
@@ -77,6 +109,14 @@ class KnowledgePoint(models.Model):
     chapter = models.ForeignKey(
         Chapter, on_delete=models.CASCADE, related_name="knowledge_points", verbose_name="所属章节"
     )
+    uid = models.UUIDField(
+        "全局稳定标识",
+        default=uuid.uuid4,
+        unique=True,
+        editable=False,
+        db_index=True,
+    )
+    forked_from_uid = models.UUIDField("复刻来源 UID", null=True, blank=True, db_index=True)
     name = models.CharField("考点名称", max_length=120, help_text="如: 泰勒公式求未定式极限、等价无穷小代换条件")
     importance = models.PositiveSmallIntegerField("重要程度", choices=IMPORTANCE_CHOICES, default=3)
     frequency = models.PositiveIntegerField("历年真题考频", default=0, help_text="由关联真题动态反向推算并自动同步的考查频次")
@@ -142,6 +182,22 @@ class KnowledgePoint(models.Model):
 
 class MindMap(models.Model):
     """自定义思维导图模型 (支持知识板块划分与错题关联梳理)"""
+    uid = models.UUIDField(
+        "全局稳定标识",
+        default=uuid.uuid4,
+        unique=True,
+        editable=False,
+        db_index=True,
+    )
+    forked_from_release = models.ForeignKey(
+        "cartridges.CartridgeRelease",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="forked_mindmaps",
+        verbose_name="复刻来源卡带版本",
+    )
+    forked_from_uid = models.UUIDField("复刻来源 UID", null=True, blank=True, db_index=True)
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,

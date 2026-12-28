@@ -3,7 +3,7 @@
  *
  * 检查规则：
  * 1. [Error - 阻断 CI] 禁止在 src/views 与 src/components 中调用浏览器原生 alert/confirm/prompt
- * 2. [Error - 阻断 CI] 禁止混用 Tailwind 默认灰阶 (slate/gray/zinc/neutral)，统一使用 apple-gray-*
+ * 2. [Error - 阻断 CI] 禁止混用 Tailwind 默认灰阶 (slate/gray/zinc/neutral)，统一使用 Design System v3 语义 Token (surface- / ink- / border- / accent)
  * 3. [Warn  - 仅提示]  监控 src/views/*.vue 单文件超过 600 行的膨胀风险
  */
 import fs from 'node:fs'
@@ -80,7 +80,7 @@ function run() {
           file: relPath,
           line: lineNo,
           rule: 'apple-gray-token-only',
-          detail: `检测到非设计系统灰阶 (${grayMatches.join(', ')})，请统一使用 apple-gray-* 或 black/[0.0x]`,
+          detail: `检测到非设计系统灰阶 (${grayMatches.join(', ')})，请统一使用 Design System v3 语义 Token (surface-* / ink-* / border-* / accent)`,
         })
       }
     })

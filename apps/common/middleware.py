@@ -4,6 +4,7 @@
 让前后端分离/跨域/反代场景下，前端既可使用 Cookie 也可使用请求头 Header 认证
 """
 import logging
+import re
 import threading
 import time
 import uuid
@@ -65,7 +66,10 @@ class RequestLogMiddleware(MiddlewareMixin):
                 pass
 
             status_code = response.status_code
-            msg = f"{request.method} {request.get_full_path()} -> {status_code} ({duration}ms)"
+            logged_path = request.get_full_path()
+            if request.path.rstrip("/") == "/admin/sso" and "ticket=" in logged_path:
+                logged_path = re.sub(r"([?&]ticket=)[^&]*", r"\1***", logged_path)
+            msg = f"{request.method} {logged_path} -> {status_code} ({duration}ms)"
 
             logger = logging.getLogger("apps.common.request")
 

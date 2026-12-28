@@ -43,8 +43,11 @@ window.MathJax = {
     }
 };
 
-// 智能加载 MathJax：优先本地，失败自动切换至公共 CDN
+// 智能加载 MathJax：优先本地，失败自动切换至公共 CDN（登录页无需公式引擎，跳过以加速首屏）
 (function loadMathJax() {
+    if (window.location.pathname.replace(/\/+$/, '') === '/admin/login') {
+        return;
+    }
     const localSrc = '/static/admin/js/vendor/mathjax/tex-mml-chtml.js';
     const cdnSrc = 'https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js';
     
@@ -442,6 +445,37 @@ window.initAllLatexLivePreviews = function() {
 // 3. 表单与现代交互系统优化
 // =============================================================================
 document.addEventListener('DOMContentLoaded', function () {
+    // -------------------------------------------------------------------------
+    // 0. 登录页防重复提交 & bfcache 令牌过期自动刷新（避免移动端双击触发 CSRF 403）
+    // -------------------------------------------------------------------------
+    if (window.location.pathname.replace(/\/+$/, '') === '/admin/login') {
+        const loginForm = document.querySelector('form[action*="/admin/login"]') || document.querySelector('form[method="post"]');
+        if (loginForm) {
+            loginForm.addEventListener('submit', function (e) {
+                if (loginForm.dataset.submitting === 'true') {
+                    e.preventDefault();
+                    return;
+                }
+                loginForm.dataset.submitting = 'true';
+                const submitBtn = loginForm.querySelector('button[type="submit"], input[type="submit"]');
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    if (submitBtn.tagName === 'BUTTON') {
+                        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> 登录中...';
+                    } else {
+                        submitBtn.value = '登录中...';
+                    }
+                }
+            });
+        }
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted) {
+                window.location.reload();
+            }
+        });
+        return;
+    }
+
     // 挂载所有实时预览
     window.initAllLatexLivePreviews();
     setTimeout(window.initAllLatexLivePreviews, 400);

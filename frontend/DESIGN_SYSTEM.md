@@ -1,16 +1,20 @@
-# 前端设计系统与 AI 样式一致性规范 (Design System)
+# 前端设计系统与 AI 样式一致性规范 (Design System v3)
 
-> 本文档是 `knowledge_db` 前端（Vue 3 + TypeScript + Tailwind CSS）的**单一视觉真相源（SSOT）**。所有人工或 AI 编写的新页面、新功能与重构，都必须严格遵循以下 Token、层级与原语规范，禁止在视图层临时发明样式。
+> 本文档是 `knowledge_db`（轻灵题库 SpriteDeck）前端（Vue 3 + TypeScript + Tailwind CSS）的**单一视觉真相源（SSOT）**，全面升级至 **Claude Warm Paper Editorial（暖纸编辑部风格 v3）**。所有新页面与重构严格遵循以下语义 Token、双模色板、排版层级、无顶栏壳层与 AI 只读题库边界。
 
 ---
 
-## 1. 设计语言与视觉原则
+## 1. 设计语言与核心原则
 
-本项目采用 **Apple Translucent & Glassmorphism** 视觉语言：
-- **克制的层次**：通过微弱半透明材质、1px 高光线与漫反射阴影区分层级，而非厚重实线边框或高饱和色块。
-- **高对比度与清晰排版**：使用系统字体栈与 `apple-gray-*` 专用中性色阶，正文基准 15px / `font-weight: 450`，严禁使用默认灰阶（`slate-*` / `gray-*` / `zinc-*` / `neutral-*`）。
-- **物理按压与阻尼微动效**：所有可点击控件统一使用 `.spring-press` / `.apple-btn*`，卡片悬停使用 `.spring-hover`，并尊重 `prefers-reduced-motion`。
-- **无打断式反馈**：严禁调用浏览器原生 `alert()`、`confirm()`、`prompt()`，一律使用全局 `useFeedback()`。
+- **暖纸与克制**：亮色采用暖象牙纸面 `#FAF9F5` + 暖石侧栏 `#F4F3EE`，暗色采用暖炭灰 `#262624` + `#1F1E1D`，消除冷白硬框与纯黑眩光。
+- **亮暗双模对等（`darkMode: 'class'` + `color-scheme`）**：通过 `useTheme()` 与 `<meta name="color-scheme">` 同步原生控件、滚动条与 Tailwind 暗色 Token，默认跟随系统偏好。
+- **炭黑主按钮 + 陶土强调分工**：
+  - 每个主视口唯一实心主操作按钮采用**暖炭黑**（亮色 `#141413` 白字 / 暗色 `#EEECE2` 深炭字，对比度 `> 14:1`）；
+  - **陶土橙**（亮色 `#BD5836` / 暗色 `#DE7C5A`）专用于品牌星芒徽标、焦点环、`accent-color`、热插拔开关、进度条、选中态边框、避坑引文左竖线与今日指示点。
+- **编辑部三字体层级**：本地打包 `Newsreader Variable`（衬线标题/字标/空态标题）+ `Inter Variable`（人文无衬线导航、控件与正文）+ `JetBrains Mono`（题号、年份、版本、计时器等宽数字 `tabular-nums`）。
+- **无顶栏呼吸壳**：取消 `48px` 全宽硬边框顶栏，搜索 `⌘K` 移至侧栏顶部，账户/亮暗切换/`Admin ↗`/退出登录锚定侧栏底部，主画布右上角仅保留透明无边框的卡槽聚焦与目标日倒计时。
+- **AI 原生只读题库边界**：前端面向刷题、即时自测、收错题、复盘笔记与卡带插拔；不再提供手工新建学科/试卷/录题/编辑题/删除题入口，原始数据维护统一走 AI MCP 通道或 Django Admin（`Admin ↗`）。
+- **键盘可达与无打断反馈**：所有交互项使用语义化原生元素与可见 `:focus-visible` 焦点环；正文与弱字满足 WCAG AA `>= 4.5:1`；严禁调用原生 `alert()`、`confirm()`、`prompt()`。
 
 ---
 
@@ -18,118 +22,56 @@
 
 所有色值定义在 [`tailwind.config.js`](./tailwind.config.js) 与 [`src/assets/main.css`](./src/assets/main.css)：
 
-| 角色 | 允许使用的 Tailwind 类 | 禁止替代写法 |
-|---|---|---|
-| 主强调色（行动/激活/链接） | `apple-blue` / `apple-blue-hover` / `apple-blue-subtle` | 禁止手写 `#0071e3` 或混用 `sky-*` |
-| 主文字 / 标题 | `text-apple-gray-900`、`text-apple-gray-800` | 禁止 `text-slate-900`、`text-gray-900` |
-| 次级文字 / 正文说明 | `text-apple-gray-600`、`text-apple-gray-500` | 禁止 `text-slate-600`、`text-gray-500` |
-| 弱化辅助文字 / 占位符 | `text-apple-gray-400` | 禁止 `text-slate-400`、`text-gray-400` |
-| 浅色容器底色 / 悬停反馈 | `bg-apple-gray-50`、`bg-apple-gray-100`、`bg-black/[0.025]`、`hover:bg-black/[0.04]` | 禁止 `bg-slate-50`、`bg-gray-50` |
-| 分割线与细边框 | `border-black/[0.06]`、`border-black/[0.08]`、`border-apple-gray-200` | 禁止 `border-slate-200`、`border-gray-200` |
-| 语义状态色 | `apple-green`（成功/掌握）、`apple-orange`（预警/重点）、`apple-red`（错题/危险）、`apple-purple`/`apple-indigo`（导图/解析） | 状态浅底使用 `bg-emerald-50` / `bg-amber-50` / `bg-red-50` / `bg-indigo-50` 等语义柔色 |
+### 2.1 表面与边框层级
+| 角色 | 亮色 Token / 色值 | 暗色 Token / 色值 | 用途 |
+| :--- | :--- | :--- | :--- |
+| L0 画布底色 | `bg-surface-canvas` (`#FAF9F5`) | `dark:bg-dark-surface-canvas` (`#262624`) | 全局工作台背景 |
+| 侧栏表面 | `bg-surface-sidebar` (`#F4F3EE`) | `dark:bg-dark-surface-sidebar` (`#1F1E1D`) | 左侧 `236px` 导航栏 |
+| L1 纸面卡片 | `bg-surface-card` (`#FFFFFF`) | `dark:bg-dark-surface-card` (`#30302E`) | 卡片、抽屉、弹窗、输入框 |
+| L2 暖燕麦填充 | `bg-surface-inset` (`#EFECE4`) | `dark:bg-dark-surface-inset` (`#393936`) | 激活导航项、分段轨道、弱胶囊底 |
+| 常规细边框 | `border-border-subtle` (`#E6E4DC`) | `dark:border-dark-border-subtle` (`#3A3A36`) | 卡片边框与布局细线 |
+| 强调边框 | `border-border-strong` (`#CFCBC0`) | `dark:border-dark-border-strong` (`#4D4C47`) | 输入框、次级按钮、悬停边框 |
+
+### 2.2 文字层级
+| 角色 | 亮色 Token / 色值 | 暗色 Token / 色值 | 用途 |
+| :--- | :--- | :--- | :--- |
+| 主文字 | `text-ink-primary` (`#141413`) | `dark:text-dark-ink-primary` (`#EEECE2`) | 标题、正文、关键数值、选中态文字 |
+| 次级文字 | `text-ink-secondary` (`#5E5D59`) | `dark:text-dark-ink-secondary` (`#B4B2A9`) | 元数据、副标题、导航默认文字 |
+| 弱化文字 | `text-ink-muted` (`#73726C`) | `dark:text-dark-ink-muted` (`#94928A`) | 占位符、键盘提示、弱标签 |
+
+### 2.3 强调色与状态色
+| 角色 | 亮色 Token | 暗色 Token | 用途 |
+| :--- | :--- | :--- | :--- |
+| 品牌陶土强调 | `accent` (`#BD5836`) / `accent-hover` (`#A94C2C`) / `accent-subtle` | `accent-dark` (`#DE7C5A`) / `accent-dark-hover` (`#E89071`) / `accent-dark-subtle` | 星芒徽标、焦点环、开关、进度条、选中态、避坑左竖线 |
+| 暖炭主按钮 | `bg-ink-primary text-surface-canvas` | `dark:bg-dark-ink-primary dark:text-dark-surface-sidebar` | 每个视口唯一实心主操作按钮 |
+| 正向/正确 | `status-mounted-text/bg/border`（暖松柏 `#2E6B47`） | `dark-status-mounted-text/bg/border`（`#7AC798`） | 已挂载、已攻克、判题正确 |
+| 提醒/星标 | `status-draft-text/bg/border`（暖赭石 `#9A5B13`） | `dark-status-draft-text/bg/border`（`#E8B268`） | 待更新、草稿、重点星标 |
+| 中性/未挂载 | `status-unmounted-text/bg/border` | `dark-status-unmounted-text/bg/border` | 只读来源、已拔出、默认标签 |
+| 危险/错误 | `danger-text` (`#B43B2E`) / `danger-bg` (`#FDF0EE`) | `dark-danger-text` (`#EF857A`) / `dark-danger-bg` | 判题错误、删除/退出等危险动作 |
+
+> 历史兼容：`apple-*` Token 已在 `tailwind.config.js` 中重映射为暖陶土与暖石色阶；新代码与重构页面一律使用上述 v3 语义 Token，严禁混用 Tailwind 默认冷灰阶（`slate-*` / `gray-*` / `zinc-*` / `neutral-*`）。
 
 ---
 
-## 3. 表面层级规范（L0 – L3）
+## 3. 排版、圆角与公式规则
 
-| 层级 | 用途 | 标准实现 |
-|---|---|---|
-| **L0 画布底色** | 全局工作台背景 | `bg-[#F5F5F7]`（已在 `App.vue` 定义） |
-| **L1 一级主卡片** | 列表项、详情区、统计区、筛选容器 | `<GlassCard>`（自动具备 `.glass-card`、圆角 `rounded-2xl` 与顶边高光线） |
-| **L2 卡片内子面板** | 卡片内部嵌套的公式框、反思区、折叠预览区 | `bg-black/[0.025] border border-black/[0.05] rounded-xl` 或 `bg-white/75 border border-black/[0.06] rounded-xl` |
-| **L3 浮层与模态窗** | 弹窗、灯箱、确认框、Toast | `<AppModal>`、`<ImageLightbox>`、`AppFeedbackHost`（复用 `.glass-modal` 与 `backdrop-blur-md`） |
-
----
-
-## 4. 受控 UI 原语库（Primitives-First）
-
-编写新页面或拆分视图时，**优先从以下标准原语组合**，不要重复手写按钮、弹窗、遮罩、灯箱、空态或分页栏：
-
-### 4.1 按钮 `<AppButton>`（`@/components/common/AppButton.vue`）
-```vue
-<AppButton variant="primary" size="md" :loading="saving" @click="handleSave">
-  保存更改
-</AppButton>
-<AppButton variant="secondary" size="sm" @click="reset">重置</AppButton>
-<AppButton variant="danger" size="sm" @click="handleDelete">删除</AppButton>
-<AppButton variant="ghost" size="xs">取消</AppButton>
-<AppButton variant="pill" size="xs">快速预览</AppButton>
-```
-- `variant`: `'primary' | 'secondary' | 'ghost' | 'danger' | 'pill'`
-- `size`: `'xs' | 'sm' | 'md'`
-
-### 4.2 卡片 `<GlassCard>` & 标签 `<BadgeTag>`
-- 页面模块一律包在 `<GlassCard padding="sm | md | lg" :hoverable="true|false">` 中。
-- 徽章统一使用 `<BadgeTag variant="blue | green | orange | red | purple | indigo | gray" size="xs | sm | md">`。
-
-### 4.3 模态框 `<AppModal>`（`@/components/common/AppModal.vue`）
-```vue
-<AppModal v-model="open" title="新建思维导图" subtitle="基于章节快速生成或空白创建" max-width="lg">
-  <!-- 表单内容 -->
-  <template #footer>
-    <AppButton variant="secondary" size="sm" @click="open = false">取消</AppButton>
-    <AppButton variant="primary" size="sm" :loading="submitting" @click="submit">确认创建</AppButton>
-  </template>
-</AppModal>
-```
-- 自动处理 `<Teleport to="body">`、`ESC` 关闭、遮罩点击关闭与苹果弹簧动画。
-
-### 4.4 大图灯箱 `<ImageLightbox>` + `useImageLightbox()`
-```ts
-const lightbox = useImageLightbox()
-// 打开灯箱：
-lightbox.open(imageUrl, '错题原图')
-```
-```vue
-<ImageLightbox :lightbox="lightbox" />
-```
-- 内置缩放、滚轮缩放、单击 1:1 / 1.75x 切换、90° 顺时针旋转、复位、原图新标签页打开及 `ESC`/`+`/`-` 快捷键。
-
-### 4.5 页头 `<PageHeader>`、空态 `<EmptyState>`、分页 `<PaginationBar>`
-- 页面顶部统一使用 `<PageHeader title="..." subtitle="...">` 与 `#actions` 插槽。
-- 空数据状态统一使用 `<EmptyState icon="📝" title="..." description="...">`。
-- 列表底部分页统一使用 `<PaginationBar :page="page" :total-pages="totalPages" :total="total" @change="goPage" />`。
-
-### 4.6 全局反馈 `useFeedback()`（Toast & 确认框）
-```ts
-import { useFeedback } from '@/composables/useFeedback'
-
-const { toast, confirmDialog } = useFeedback()
-
-// 轻量提示
-toast.success('已保存至云端')
-toast.error('保存失败，请重试')
-toast.warning('请先填写标题')
-toast.info('已同步最新数据')
-
-// 异步确认弹窗（替代 window.confirm）
-const confirmed = await confirmDialog({
-  title: '确认删除该思维导图？',
-  message: '删除后该专题导图将移入回收站，可在回收站中找回。',
-  confirmText: '确认删除',
-  cancelText: '取消',
-  danger: true,
-})
-if (!confirmed) return
-```
-
-### 4.7 表单与分段控件（CSS 原子类）
-统一使用 [`src/assets/main.css`](./src/assets/main.css) 预置类，保证 36px 像素级高度对齐：
-- 输入框：`.apple-input`（搜索框追加 `.apple-input-search`）
-- 下拉框：`.apple-select`
-- 分段器：`.apple-segmented-container` > `.apple-segmented-btn` / `.apple-segmented-btn-active` + `.apple-segmented-badge`
+- **字体栈**：
+  - 展示衬线 `font-serif` / `font-display`：`Newsreader Variable` + `Noto Serif SC` / `Source Han Serif SC` / `Songti SC` / `Georgia`（应用于 `H1`、`H2`、品牌字标 `SpriteDeck`、弹窗与空态标题）。
+  - 界面与阅读正文 `font-sans`：`Inter Variable` + `PingFang SC` / `Hiragino Sans GB` / `Microsoft YaHei`（预留 `--font-reading` 变量）。
+  - 等宽数字 `font-mono tabular-nums`：`JetBrains Mono` / `SF Mono` / `Fira Code`（题号、年份、版本、倒计时）。
+- **字号底线**：页面 `H1` 为 `26px` 衬线 `font-medium`；卡片标题 `14px`–`15px`；正文 `14px`–`15px`（行高 `1.6`–`1.75`）；按钮、标签与元数据最小 **`12px` (`text-xs`)**。
+- **圆角与阴影**：控件 `rounded-lg` (`8px`)，卡片与弹窗 `rounded-xl` (`12px`)；L0/L1/L2 仅以底色差与 `1px` 细边分层，零阴影；仅浮层使用 `shadow-overlay-light` / `dark:shadow-overlay-dark`。
+- **公式与表格**：由 [`FormulaRenderer.vue`](./src/components/common/FormulaRenderer.vue) 统一维护亮暗双模排版；Markdown 表格采用纯横向暖细线，行内代码使用暖米底 + 暖陶红字。
 
 ---
 
-## 5. 严格禁用清单与自动化门禁
+## 4. 自动化门禁与验证命令
 
-以下反模式将由 [`scripts/check-style-guard.mjs`](./scripts/check-style-guard.mjs)（`npm run check:style`）及 GitHub Actions CI 自动拦截：
+由 [`scripts/check-style-guard.mjs`](./scripts/check-style-guard.mjs)（`npm run check:style`）自动校验：
+1. **Error**：禁止 `src/views/**` 与 `src/components/**` 调用原生 `alert/confirm/prompt`。
+2. **Error**：禁止混用 `slate-*`、`gray-*`、`zinc-*`、`neutral-*` 默认灰阶类名。
+3. **Warning**：单个视图文件（`src/views/*.vue`）超过 **600 行**时提醒拆分。
 
-1. **Error（阻断 CI）**：在 `src/views/**` 与 `src/components/**` 中调用浏览器原生 `alert(`、`confirm(`、`prompt(`（含 `window.*`）。
-2. **Error（阻断 CI）**：在 `src/views/**` 与 `src/components/**` 中使用非设计系统灰阶类名（`slate-*`、`gray-*`、`zinc-*`、`neutral-*` 的 `text/bg/border/ring`）。
-3. **Warning（超阈值告警）**：单个视图文件（`src/views/*.vue`）超过 **600 行**时输出拆分提醒，推动按子组件 + `composables/` 保持模块精简。
-
-本地验证命令：
 ```bash
 cd frontend
 npm test

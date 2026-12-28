@@ -228,7 +228,7 @@ class MindMapApiSchemaTestCase(TestCase):
         self.client = Client()
         self.client.force_login(self.user)
 
-        self.subject = Subject.objects.create(name="考研数学", code="math_schema")
+        self.subject = Subject.objects.create(owner=self.user, name="考研数学", code="math_schema")
         self.chapter = Chapter.objects.create(subject=self.subject, name="第一章 流体流动", order=1)
         self.kp = KnowledgePoint.objects.create(chapter=self.chapter, name="伯努利方程", importance=5)
         self.mistake = MistakeRecord.objects.create(
@@ -409,11 +409,12 @@ class QuestionImageSerializationTestCase(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username="img_test_student", password="TestPassword123!")
-        self.subject = Subject.objects.create(name="考研数学2", code="math2_img_test")
+        self.subject = Subject.objects.create(owner=self.user, name="考研数学2", code="math2_img_test")
         self.chapter = Chapter.objects.create(subject=self.subject, name="一元函数微分学")
         self.kp = KnowledgePoint.objects.create(chapter=self.chapter, name="泰勒公式放缩")
 
         self.q_with_both = ExamQuestion.objects.create(
+            owner=self.user,
             subject=self.subject,
             chapter=self.chapter,
             year=2024,
@@ -428,6 +429,7 @@ class QuestionImageSerializationTestCase(TestCase):
         self.q_with_both.knowledge_points.add(self.kp)
 
         self.q_answer_img_only = ExamQuestion.objects.create(
+            owner=self.user,
             subject=self.subject,
             chapter=self.chapter,
             year=2023,

@@ -56,7 +56,9 @@ def create_mcp_server() -> MCPServer:
             "图片上传：所有含图片的工具均支持 upload://<ticket>/<file_id>、Base64 Data URI 与媒体库相对路径。"
             "高清原图、批量真题切图或 .zip 切图包严禁硬塞超长 Base64，请先调 django_create_upload_session 生成上传链接发给用户"
             "（本地脚本也可用 Bearer 直接 POST /uploads），再用 django_inspect_upload_session 拿到 upload:// 短引用后绑定入库。\n"
+            "导出 .spritedeck 离线卡带包时，用返回的 download_path 接到 MCP 入口（本机 http://127.0.0.1:48084）下载，不要把凭证放进网址。\n"
             "导图用 django_mindmap_get 与 django_mindmap_manage。\n"
+            "卡带（发布、口令分发、热插拔、复刻与 .spritedeck 导入导出）用 django_cartridge_list、django_cartridge_manage 与 django_cartridge_slot。\n"
             "删除会进入回收站。误删用 django_recycle_list 与 django_recycle_restore，不要新建记录补救。\n"
             "质检用 django_check_quality，格式问题用 django_mutate 原地修改。"
         ),

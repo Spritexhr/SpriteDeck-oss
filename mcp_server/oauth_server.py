@@ -49,6 +49,9 @@ _VERTEX_REDIRECT_PATH = "/oauth-redirect"
 # Grok 网页连接器的官方回调。只认这一条路径，尾部斜杠可有可无。
 _GROK_REDIRECT_HOST = "grok.com"
 _GROK_REDIRECT_PATH = "/connectors-oauth-exchange-code"
+# ChatGPT 连接器的官方回调。只认这一条路径，尾部斜杠可有可无。
+_CHATGPT_REDIRECT_HOST = "chatgpt.com"
+_CHATGPT_REDIRECT_PATH = "/connector_platform_oauth_redirect"
 # Cursor 云端代理（含 Grok bot）动态注册时会一次提交这三条。自定义协议只接受这一条完整地址。
 _CURSOR_REDIRECT_HOST = "www.cursor.com"
 _CURSOR_REDIRECT_PATH = "/agents/mcp/oauth/callback"
@@ -195,6 +198,7 @@ _REDIRECT_FORM_SOURCES = (
     "https://oauth-redirect-test.googleusercontent.com",
     "https://vertexaisearch.cloud.google.com",
     "https://grok.com",
+    "https://chatgpt.com",
     "https://www.cursor.com",
     "cursor:",
     "http://127.0.0.1:*",
@@ -237,6 +241,8 @@ def redirect_uri_allowed(uri: str) -> bool:
             if host == _VERTEX_REDIRECT_HOST and path.rstrip("/") == _VERTEX_REDIRECT_PATH:
                 return True
             if host == _GROK_REDIRECT_HOST and path.rstrip("/") == _GROK_REDIRECT_PATH:
+                return True
+            if host == _CHATGPT_REDIRECT_HOST and path.rstrip("/") == _CHATGPT_REDIRECT_PATH:
                 return True
             if host == _CURSOR_REDIRECT_HOST and path.rstrip("/") == _CURSOR_REDIRECT_PATH:
                 return True

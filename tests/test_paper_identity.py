@@ -35,12 +35,13 @@ class QuestionListPaperFilterTests(TestCase):
     def setUp(self):
         user = get_user_model().objects.create_user(username="paper_reader", password="paper-reader-pass")
         self.client.force_login(user)
-        self.subject = Subject.objects.create(name="考研政治", code="politics")
-        real_category = ExamPaperCategory.objects.create(subject=self.subject, name="政治真题")
-        mock_category = ExamPaperCategory.objects.create(subject=self.subject, name="2027肖秀荣8套模拟卷")
-        self.real_paper = ExamPaper.objects.create(category=real_category, sequence="2027")
-        self.mock_paper = ExamPaper.objects.create(category=mock_category, sequence="第一套")
+        self.subject = Subject.objects.create(owner=user, name="考研政治", code="politics")
+        real_category = ExamPaperCategory.objects.create(owner=user, subject=self.subject, name="政治真题")
+        mock_category = ExamPaperCategory.objects.create(owner=user, subject=self.subject, name="2027肖秀荣8套模拟卷")
+        self.real_paper = ExamPaper.objects.create(owner=user, category=real_category, sequence="2027")
+        self.mock_paper = ExamPaper.objects.create(owner=user, category=mock_category, sequence="第一套")
         ExamQuestion.objects.create(
+            owner=user,
             subject=self.subject,
             paper=self.real_paper,
             year=2027,
@@ -49,6 +50,7 @@ class QuestionListPaperFilterTests(TestCase):
             content="政治真题题干",
         )
         ExamQuestion.objects.create(
+            owner=user,
             subject=self.subject,
             paper=self.mock_paper,
             year=2027,

@@ -1,161 +1,145 @@
 <template>
-  <!-- 第 2 栏：章节考点清单流 (中间，宽 320px / lg:w-80 xl:w-96) -->
+  <!-- 第 2 栏：章节考点清单 -->
   <section
-    class="w-full lg:w-80 xl:w-96 shrink-0 border-r border-black/[0.06] flex flex-col bg-white"
+    class="w-full lg:w-[256px] xl:w-[280px] shrink-0 border-r border-border-subtle dark:border-dark-border-subtle flex flex-col bg-surface-canvas dark:bg-dark-surface-canvas min-h-0"
     :class="visibleOnMobile ? 'flex' : 'hidden lg:flex'"
   >
-    <!-- 栏头：小节信息与考点统计 -->
-    <div class="px-3.5 py-2.5 border-b border-black/[0.05] bg-apple-gray-50 flex items-center justify-between gap-2 shrink-0">
-      <div class="min-w-0">
-        <span class="text-[10px] text-apple-gray-400 font-medium block truncate">{{ currentSubjectName }}</span>
-        <h2 class="text-xs sm:text-sm font-bold text-apple-gray-900 tracking-tight truncate">
-          {{ selectedChapter?.name || '请选择章节' }}
+    <!-- 栏头 -->
+    <div class="px-4 h-[52px] border-b border-border-subtle dark:border-dark-border-subtle flex items-center justify-between gap-2 shrink-0">
+      <div class="min-w-0 space-y-0.5">
+        <span class="text-xs text-ink-muted dark:text-dark-ink-muted block truncate">
+          {{ stripLeadingEmoji(currentSubjectName) || '考点清单' }}
+        </span>
+        <h2 class="text-sm font-semibold text-ink-primary dark:text-dark-ink-primary truncate">
+          {{ stripLeadingEmoji(selectedChapter?.name) || '请选择章节' }}
         </h2>
       </div>
-      <div class="flex items-center gap-1.5 shrink-0">
-        <span class="text-[10px] px-2 py-0.5 rounded-full bg-apple-blue/10 text-apple-blue font-mono font-bold">
-          {{ currentChapterKps.length }} 考点
-        </span>
-        <span v-if="chapterQuestionsCount" class="text-[10px] px-2 py-0.5 rounded-full bg-black/[0.04] text-apple-gray-600 font-mono">
-          {{ chapterQuestionsCount }} 题
-        </span>
-      </div>
+      <span class="text-xs px-2 py-0.5 rounded-md bg-surface-inset dark:bg-dark-surface-inset text-ink-secondary dark:text-dark-ink-secondary font-mono tabular-nums shrink-0">
+        {{ currentChapterKps.length }} 考点
+      </span>
     </div>
 
     <!-- 空章节状态 -->
-    <div v-if="!selectedChapter" class="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-2 text-xs text-apple-gray-500">
-      <div class="w-10 h-10 rounded-full bg-black/[0.03] flex items-center justify-center text-apple-gray-400">
-        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 19l-7-7 7-7" />
-        </svg>
+    <div
+      v-if="!selectedChapter"
+      class="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-1.5 text-xs text-ink-muted dark:text-dark-ink-muted"
+    >
+      <p class="font-medium text-ink-secondary dark:text-dark-ink-secondary">请在左侧选择章节</p>
+      <p>查看本节考点与关联考题</p>
+    </div>
+
+    <!-- 筛选后无考点 -->
+    <div
+      v-else-if="currentChapterKps.length === 0"
+      class="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-3 text-xs text-ink-secondary dark:text-dark-ink-secondary"
+    >
+      <div class="space-y-1">
+        <p class="font-medium text-ink-primary dark:text-dark-ink-primary">当前筛选条件下暂无考点</p>
+        <p class="text-ink-muted dark:text-dark-ink-muted">可尝试在左侧切换星级为“全部”</p>
       </div>
-      <p class="font-semibold text-apple-gray-700">请在左侧选择章节</p>
-      <p class="text-[11px] text-apple-gray-400">即时调阅考点清单与公式笔记</p>
-    </div>
-
-    <div v-else-if="currentChapterKps.length === 0" class="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-2 text-xs text-apple-gray-500">
-      <p class="font-semibold text-apple-gray-800">当前筛选条件下暂无考点</p>
-      <p class="text-[11px] text-apple-gray-400">可将重要度过滤切换至“全部”</p>
-      <button
+      <AppButton
         v-if="chapterQuestionsCount > 0"
-        type="button"
+        variant="secondary"
+        size="xs"
         @click="emit('open-questions')"
-        class="mt-2 apple-btn-secondary text-xs px-3 py-1.5"
       >
-        直接研读本节真题 ({{ chapterQuestionsCount }} 题) →
-      </button>
+        <span>查看本节关联考题 ({{ chapterQuestionsCount }})</span>
+        <ChevronRight class="w-3.5 h-3.5" :stroke-width="1.5" />
+      </AppButton>
     </div>
 
-    <!-- 考点卡片清单 (左侧指示条高亮，温润质感) -->
-    <div v-else class="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-2 pb-12">
-      <div
+    <!-- 考点卡片清单 -->
+    <div v-else class="flex-1 min-h-0 overflow-y-auto p-3 space-y-2 pb-12">
+      <button
         v-for="(kp, idx) in currentChapterKps"
-        :key="kp.id"
+        :key="String(kp.id)"
+        type="button"
+        class="w-full text-left p-3 rounded-xl border transition-colors relative space-y-1.5"
+        :class="isKpActive(kp)
+          ? 'bg-surface-card dark:bg-dark-surface-card border-accent/60 dark:border-accent-dark/60 ring-1 ring-accent/15 dark:ring-accent-dark/20'
+          : 'bg-surface-card dark:bg-dark-surface-card border-border-subtle dark:border-dark-border-subtle hover:border-border-strong dark:hover:border-dark-border-strong'"
         @click="emit('select-kp', kp)"
-        class="p-3 rounded-2xl border transition-all cursor-pointer space-y-2 relative group spring-press"
-        :class="activeKpDetail?.id === kp.id && activeMode === 'kp'
-          ? 'bg-blue-500/[0.06] border-apple-blue/50 shadow-apple-sm ring-1 ring-apple-blue/20'
-          : 'bg-white hover:bg-apple-gray-50 border-black/[0.06] text-apple-gray-900 shadow-xs'"
       >
-        <!-- 激活态左侧高光胶囊指示条 -->
-        <div
-          v-if="activeKpDetail?.id === kp.id && activeMode === 'kp'"
-          class="absolute left-0 top-3 bottom-3 w-1 bg-apple-blue rounded-r-full"
-        ></div>
+        <!-- 激活态左侧细竖线 -->
+        <span
+          v-if="isKpActive(kp)"
+          class="absolute left-0 top-3 bottom-3 w-[2px] rounded-full bg-accent dark:bg-accent-dark"
+          aria-hidden="true"
+        ></span>
 
-        <!-- 考点标头与星级 -->
-        <div class="flex items-start justify-between gap-1.5 pl-0.5">
-          <div class="flex items-center gap-1.5 min-w-0">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-baseline gap-2 min-w-0">
             <span
-              class="w-4 h-4 rounded-md text-[10px] font-mono font-bold flex items-center justify-center shrink-0"
-              :class="activeKpDetail?.id === kp.id && activeMode === 'kp' ? 'bg-apple-blue text-white shadow-xs' : 'bg-black/[0.05] text-apple-gray-600'"
+              class="text-xs font-mono tabular-nums shrink-0"
+              :class="isKpActive(kp)
+                ? 'text-accent dark:text-accent-dark font-semibold'
+                : 'text-ink-muted dark:text-dark-ink-muted'"
             >
               {{ idx + 1 }}
             </span>
-            <h3
-              class="text-xs sm:text-sm tracking-tight truncate leading-snug font-bold"
-              :class="activeKpDetail?.id === kp.id && activeMode === 'kp' ? 'text-apple-blue' : 'text-apple-gray-900'"
-            >
-              {{ kp.name }}
+            <h3 class="text-sm font-medium text-ink-primary dark:text-dark-ink-primary leading-snug line-clamp-2">
+              {{ stripLeadingEmoji(kp.name) }}
             </h3>
           </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <span class="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-700 border border-amber-500/15">
-              ⭐{{ kp.importance }}
-            </span>
-          </div>
-        </div>
-
-        <!-- 考点特征微缩胶囊 (Formula Capsule) -->
-        <div class="flex items-center gap-1.5 flex-wrap text-[10px] pl-0.5">
-          <span
-            v-if="kp.frequency"
-            class="px-1.5 py-0.2 rounded font-mono font-medium bg-blue-500/10 text-apple-blue"
-          >
-            {{ kp.frequency }} 次考查
-          </span>
-          <span
-            v-if="kp.core_formulas || (activeKpDetail?.id === kp.id && activeKpDetail?.core_formulas)"
-            class="px-1.5 py-0.2 rounded font-medium flex items-center gap-0.5 bg-emerald-500/10 text-emerald-700 border border-emerald-500/15"
-          >
-            <span>∑</span>
-            <span>核心公式</span>
-          </span>
-          <span
-            v-if="kp.examiner_style || (activeKpDetail?.id === kp.id && activeKpDetail?.examiner_style)"
-            class="px-1.5 py-0.2 rounded font-medium flex items-center gap-0.5 bg-amber-500/15 text-amber-800 border border-amber-500/20"
-          >
-            <span>⚠️</span>
-            <span>避坑</span>
+          <span class="inline-flex items-center gap-0.5 text-xs font-mono tabular-nums text-status-draft-text dark:text-dark-status-draft-text shrink-0 pt-0.5">
+            <Star class="w-3 h-3" :stroke-width="1.5" aria-hidden="true" />
+            <span>{{ kp.importance }}</span>
           </span>
         </div>
-      </div>
 
-      <!-- 底部：本章节历年真题快捷专区卡片 -->
-      <div
+        <div class="flex items-center gap-1.5 flex-wrap pl-4 text-xs text-ink-muted dark:text-dark-ink-muted">
+          <span v-if="kp.frequency" class="tabular-nums">{{ kp.frequency }} 次考查</span>
+          <span v-if="kp.frequency && kp.is_readonly" class="opacity-50" aria-hidden="true">·</span>
+          <span v-if="kp.is_readonly" class="inline-flex items-center gap-1">
+            <Disc3 class="w-3 h-3" :stroke-width="1.5" aria-hidden="true" />
+            <span>只读</span>
+          </span>
+        </div>
+      </button>
+
+      <!-- 本节关联考题专区入口 -->
+      <button
         v-if="chapterQuestionsCount > 0"
-        @click="emit('open-questions')"
-        class="p-3 rounded-2xl border transition-all cursor-pointer space-y-1.5 spring-press mt-3"
+        type="button"
+        class="w-full text-left p-3 rounded-xl border transition-colors mt-3 flex items-center justify-between gap-2"
         :class="activeMode === 'questions'
-          ? 'bg-gradient-to-tr from-indigo-600 to-apple-blue text-white border-transparent shadow-apple-sm'
-          : 'bg-black/[0.02] hover:bg-black/[0.04] border-dashed border-black/[0.12] text-apple-gray-800'"
+          ? 'bg-ink-primary text-surface-canvas dark:bg-dark-ink-primary dark:text-dark-surface-sidebar border-transparent'
+          : 'bg-surface-inset/70 dark:bg-dark-surface-inset/70 hover:bg-surface-inset dark:hover:bg-dark-surface-inset border-border-subtle dark:border-dark-border-subtle text-ink-primary dark:text-dark-ink-primary'"
+        @click="emit('open-questions')"
       >
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-1.5 font-bold text-xs">
-            <span>📚</span>
-            <span>本章节历年真题专区</span>
-          </div>
-          <span
-            class="text-[10px] font-mono px-1.5 py-0.2 rounded-md font-bold"
-            :class="activeMode === 'questions' ? 'bg-white/20 text-white' : 'bg-blue-500/10 text-apple-blue'"
-          >
-            {{ chapterQuestionsCount }} 题
-          </span>
-        </div>
-        <p
-          class="text-[11px] leading-relaxed line-clamp-1"
-          :class="activeMode === 'questions' ? 'text-white/80' : 'text-apple-gray-500'"
+        <span class="flex items-center gap-2 min-w-0 text-xs font-medium">
+          <FileText class="w-4 h-4 shrink-0 opacity-80" :stroke-width="1.5" aria-hidden="true" />
+          <span class="truncate">本节关联考题专区</span>
+        </span>
+        <span
+          class="text-xs font-mono tabular-nums shrink-0"
+          :class="activeMode === 'questions'
+            ? 'opacity-85'
+            : 'text-ink-secondary dark:text-dark-ink-secondary'"
         >
-          集中查看本小节所有真题原卷、标准答案与突破解析
-        </p>
-      </div>
+          {{ chapterQuestionsCount }} 题
+        </span>
+      </button>
     </div>
 
-    <!-- 中栏底部：快捷键提示条 (桌面端) -->
-    <div class="hidden xl:flex items-center justify-between px-3 py-2 border-t border-black/[0.05] bg-apple-gray-50 text-[10px] text-apple-gray-400 font-medium shrink-0">
-      <span>键盘上下键快速切题</span>
-      <div class="flex items-center gap-1 font-mono">
-        <kbd class="px-1 py-0.2 rounded bg-white border border-black/10 text-apple-gray-600">↑</kbd>
-        <kbd class="px-1 py-0.2 rounded bg-white border border-black/10 text-apple-gray-600">↓</kbd>
-      </div>
+    <!-- 桌面端键盘导航提示 -->
+    <div class="hidden xl:flex items-center justify-between px-4 py-2 border-t border-border-subtle dark:border-dark-border-subtle text-xs text-ink-muted dark:text-dark-ink-muted shrink-0">
+      <span>切换考点</span>
+      <span class="inline-flex items-center gap-1 font-mono">
+        <kbd class="px-1.5 py-0.5 rounded bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle text-ink-secondary dark:text-dark-ink-secondary leading-none">↑</kbd>
+        <kbd class="px-1.5 py-0.5 rounded bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle text-ink-secondary dark:text-dark-ink-secondary leading-none">↓</kbd>
+      </span>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
+import { ChevronRight, Disc3, FileText, Star } from 'lucide-vue-next'
 import type { KnowledgePoint } from '@/types'
+import { stripLeadingEmoji } from '@/utils/choiceCheck'
+import AppButton from '@/components/common/AppButton.vue'
 
-defineProps<{
+const props = defineProps<{
   currentSubjectName: string
   selectedChapter: any | null
   currentChapterKps: any[]
@@ -169,4 +153,8 @@ const emit = defineEmits<{
   'select-kp': [kp: any]
   'open-questions': []
 }>()
+
+function isKpActive(kp: any): boolean {
+  return props.activeMode === 'kp' && String(props.activeKpDetail?.id) === String(kp.id)
+}
 </script>

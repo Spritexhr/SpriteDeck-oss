@@ -1,21 +1,19 @@
 <template>
-  <GlassCard padding="md" class="h-full flex flex-col justify-between gap-4">
-    <!-- 顶行：标题 + 今日轮次 + 提醒铃铛 -->
+  <GlassCard padding="md" class="h-full flex flex-col justify-between gap-5">
+    <!-- 顶行：标题 + 阶段状态 + 今日轮次 + 提醒铃铛 -->
     <div class="flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
-        <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" aria-hidden="true">
-          <path fill="#FF3B30" d="M12 21.2c-4.3 0-7.2-2.7-7.2-6.3 0-4.2 3-7.1 7.2-7.1s7.2 2.9 7.2 7.1c0 3.6-2.9 6.3-7.2 6.3z" />
-          <path fill="#34C759" d="M12.2 8.4c.4-1.7 1.5-3 3.1-3.6-.4 1.6-1.3 2.8-3.1 3.6z" />
-          <path d="M11.6 8.6c-.8-2.2-.4-3.8 1-5" fill="none" stroke="#248A3D" stroke-width="1.3" stroke-linecap="round" />
-        </svg>
-        <h2 class="text-sm font-bold text-apple-gray-900 tracking-tight">番茄专注</h2>
+        <Timer
+          class="w-4 h-4 shrink-0 text-accent dark:text-accent-dark"
+          :stroke-width="1.5"
+          aria-hidden="true"
+        />
+        <h2 class="text-sm font-semibold text-ink-primary dark:text-dark-ink-primary tracking-tight">
+          番茄专注
+        </h2>
         <span
-          class="px-2 py-0.5 rounded-full text-[10px] font-semibold border"
-          :style="{
-            color: pomodoro.phaseColor,
-            backgroundColor: `${pomodoro.phaseColor}14`,
-            borderColor: `${pomodoro.phaseColor}33`,
-          }"
+          class="px-2 py-0.5 rounded-md text-xs font-medium border"
+          :class="phaseBadgeClass"
         >
           {{ pomodoro.phaseLabel }}
         </span>
@@ -23,7 +21,7 @@
 
       <div class="flex items-center gap-2 shrink-0">
         <span
-          class="text-xs font-mono text-apple-gray-500 tabular-nums"
+          class="text-xs font-mono text-ink-muted dark:text-dark-ink-muted tabular-nums"
           :title="pomodoro.todayTitle"
         >
           今日 {{ pomodoro.doneToday }} 轮
@@ -31,20 +29,26 @@
         <button
           type="button"
           class="w-7 h-7 rounded-lg flex items-center justify-center spring-press transition-colors"
-          :class="pomodoro.notifyWanted ? 'text-apple-red bg-apple-red/10' : 'text-apple-gray-400 hover:text-apple-gray-700 hover:bg-black/[0.04]'"
+          :class="pomodoro.notifyWanted
+            ? 'text-accent bg-accent-subtle dark:text-accent-dark dark:bg-accent-dark-subtle'
+            : 'text-ink-muted hover:text-ink-primary hover:bg-surface-inset dark:text-dark-ink-muted dark:hover:text-dark-ink-primary dark:hover:bg-dark-surface-inset'"
           :title="pomodoro.notifyTitle"
+          :aria-label="pomodoro.notifyTitle"
           :aria-pressed="pomodoro.notifyWanted"
           @click="pomodoro.toggleNotify()"
         >
-          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0a3 3 0 11-6 0" />
-          </svg>
+          <Bell v-if="pomodoro.notifyWanted" class="w-4 h-4" :stroke-width="1.5" />
+          <BellOff v-else class="w-4 h-4" :stroke-width="1.5" />
         </button>
       </div>
     </div>
 
     <!-- 阶段分段切换 -->
-    <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-black/[0.04]" role="radiogroup" aria-label="番茄阶段">
+    <div
+      class="apple-segmented-container apple-segmented-grid apple-segmented-sm grid-cols-3"
+      role="radiogroup"
+      aria-label="番茄阶段"
+    >
       <button
         v-for="item in pomodoro.phaseOptions"
         :key="item.id"
@@ -52,8 +56,8 @@
         role="radio"
         :aria-checked="pomodoro.phase === item.id"
         :disabled="pomodoro.runState === 'running'"
-        class="h-7 rounded-lg text-xs font-medium spring-press disabled:opacity-40 disabled:pointer-events-none transition-all"
-        :class="pomodoro.phase === item.id ? 'bg-white shadow-apple-sm text-apple-gray-900 font-semibold' : 'text-apple-gray-500 hover:text-apple-gray-800'"
+        class="apple-segmented-btn spring-press"
+        :class="pomodoro.phase === item.id ? 'apple-segmented-btn-active' : ''"
         @click="pomodoro.setPhase(item.id)"
       >
         {{ item.label }}
@@ -61,29 +65,30 @@
     </div>
 
     <!-- 中央大号倒计时与进度条 -->
-    <div class="text-center space-y-2 py-1">
+    <div class="text-center space-y-2.5 py-2">
       <div
-        class="text-4xl sm:text-5xl leading-none font-bold font-mono tracking-tight tabular-nums"
-        :style="{ color: pomodoro.phaseColor }"
+        class="text-5xl leading-none font-medium font-mono tracking-tight tabular-nums"
+        :class="phaseTextClass"
         :aria-label="`剩余 ${pomodoro.minutesText} 分 ${pomodoro.secondsText} 秒`"
       >
         {{ pomodoro.minutesText }}:{{ pomodoro.secondsText }}
       </div>
-      <p class="text-xs text-apple-gray-500 truncate">
+      <p class="text-xs text-ink-muted dark:text-dark-ink-muted truncate">
         {{ pomodoro.hintText }}
       </p>
-      <div class="h-1.5 rounded-full bg-black/[0.06] overflow-hidden" aria-hidden="true">
+      <div class="h-1.5 rounded-full bg-surface-inset dark:bg-dark-surface-inset overflow-hidden" aria-hidden="true">
         <div
           class="h-full rounded-full transition-[width] duration-200"
-          :style="{ width: `${pomodoro.progress}%`, background: pomodoro.phaseColor }"
+          :class="phaseBarClass"
+          :style="{ width: `${pomodoro.progress}%` }"
         />
       </div>
     </div>
 
     <!-- 科目与专注时长配置 -->
-    <div class="space-y-2.5">
+    <div class="space-y-3">
       <div
-        class="grid gap-1 p-1 rounded-xl bg-black/[0.04]"
+        class="apple-segmented-container apple-segmented-grid apple-segmented-sm"
         :class="subjectGridColsClass(pomodoro.subjects.length)"
         role="radiogroup"
         aria-label="专注科目"
@@ -95,16 +100,16 @@
           role="radio"
           :aria-checked="pomodoro.subjectId === item.key"
           :title="item.name"
-          class="h-7 px-1.5 rounded-lg text-xs font-medium truncate spring-press transition-all"
-          :class="pomodoro.subjectId === item.key ? 'bg-white text-apple-gray-900 shadow-apple-sm font-semibold' : 'text-apple-gray-500 hover:text-apple-gray-800'"
+          class="apple-segmented-btn spring-press px-1.5"
+          :class="pomodoro.subjectId === item.key ? 'apple-segmented-btn-active' : ''"
           @click="pomodoro.setSubject(item.key)"
         >
-          {{ item.short_label || item.name }}
+          <span class="truncate">{{ item.short_label || item.name }}</span>
         </button>
       </div>
 
       <div class="flex items-center justify-between gap-2 min-h-[28px]">
-        <span class="text-xs text-apple-gray-500 shrink-0">
+        <span class="text-xs text-ink-secondary dark:text-dark-ink-secondary shrink-0">
           {{ pomodoro.phase === 'focus' ? '专注时长' : '休息时长' }}
         </span>
         <div v-if="pomodoro.phase === 'focus'" class="flex items-center gap-1.5">
@@ -113,14 +118,16 @@
             :key="mins"
             type="button"
             :disabled="pomodoro.runState !== 'idle'"
-            class="px-2.5 h-7 rounded-lg text-xs font-mono font-semibold spring-press transition-all disabled:opacity-45 disabled:pointer-events-none"
-            :class="pomodoro.focusPreset === mins ? 'bg-apple-red/10 text-apple-red border border-apple-red/20' : 'text-apple-gray-500 hover:bg-black/[0.04] border border-transparent'"
+            class="px-2.5 h-7 rounded-lg text-xs font-mono font-medium spring-press transition-colors border disabled:opacity-45 disabled:pointer-events-none"
+            :class="pomodoro.focusPreset === mins
+              ? 'bg-accent-subtle text-accent border-accent/25 dark:bg-accent-dark-subtle dark:text-accent-dark dark:border-accent-dark/30'
+              : 'border-transparent text-ink-secondary dark:text-dark-ink-secondary hover:bg-surface-inset dark:hover:bg-dark-surface-inset'"
             @click="pomodoro.setFocusPreset(mins)"
           >
             {{ mins }} 分钟
           </button>
         </div>
-        <span v-else class="text-xs font-mono font-semibold text-apple-gray-700">
+        <span v-else class="text-xs font-mono font-medium text-ink-primary dark:text-dark-ink-primary">
           {{ pomodoro.phase === 'short' ? '5 分钟' : '15 分钟' }}
         </span>
       </div>
@@ -130,27 +137,56 @@
     <div class="flex items-center gap-2 pt-1">
       <button
         type="button"
-        class="flex-1 h-9 rounded-xl text-xs sm:text-sm font-semibold text-white spring-press shadow-xs transition-colors"
-        :class="pomodoro.runState === 'running' ? 'bg-apple-gray-800 hover:bg-apple-gray-900' : pomodoro.phaseButtonClass"
+        class="flex-1 h-9 rounded-lg text-sm font-medium spring-press transition-colors inline-flex items-center justify-center gap-1.5"
+        :class="pomodoro.runState === 'running'
+          ? 'bg-surface-card hover:bg-surface-inset text-ink-primary border border-border-strong dark:bg-dark-surface-card dark:hover:bg-dark-surface-inset dark:text-dark-ink-primary dark:border-dark-border-strong'
+          : 'bg-ink-primary hover:bg-btn-primary-hover text-surface-canvas dark:bg-dark-ink-primary dark:hover:bg-dark-btn-primary-hover dark:text-dark-surface-sidebar'"
         @click="pomodoro.toggle()"
       >
-        {{ pomodoro.primaryLabel }}
+        <Pause v-if="pomodoro.runState === 'running'" class="w-4 h-4" :stroke-width="1.75" />
+        <Play v-else class="w-4 h-4" :stroke-width="1.75" />
+        <span>{{ pomodoro.primaryLabel }}</span>
       </button>
       <button
         type="button"
-        class="h-9 px-4 rounded-xl text-xs sm:text-sm font-medium text-apple-gray-600 bg-black/[0.05] hover:bg-black/[0.08] spring-press transition-colors"
+        class="h-9 px-3.5 rounded-lg text-sm font-medium text-ink-secondary hover:text-ink-primary bg-surface-card hover:bg-surface-inset border border-border-strong dark:bg-dark-surface-card dark:hover:bg-dark-surface-inset dark:text-dark-ink-secondary dark:hover:text-dark-ink-primary dark:border-dark-border-strong spring-press transition-colors inline-flex items-center gap-1.5"
         @click="pomodoro.reset()"
       >
-        重置
+        <RotateCcw class="w-3.5 h-3.5" :stroke-width="1.5" />
+        <span>重置</span>
       </button>
     </div>
   </GlassCard>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { Timer, Bell, BellOff, Play, Pause, RotateCcw } from 'lucide-vue-next'
 import { usePomodoroStore } from '@/stores/pomodoro'
 import { subjectGridColsClass } from '@/utils/pomodoroSubjects'
 import GlassCard from '@/components/common/GlassCard.vue'
 
 const pomodoro = usePomodoroStore()
+
+const phaseBadgeClass = computed(() => {
+  if (pomodoro.phase === 'short') {
+    return 'bg-status-mounted-bg text-status-mounted-text border-status-mounted-border dark:bg-dark-status-mounted-bg dark:text-dark-status-mounted-text dark:border-dark-status-mounted-border'
+  }
+  if (pomodoro.phase === 'long') {
+    return 'bg-status-draft-bg text-status-draft-text border-status-draft-border dark:bg-dark-status-draft-bg dark:text-dark-status-draft-text dark:border-dark-status-draft-border'
+  }
+  return 'bg-accent-subtle text-accent border-accent/20 dark:bg-accent-dark-subtle dark:text-accent-dark dark:border-accent-dark/30'
+})
+
+const phaseTextClass = computed(() => {
+  if (pomodoro.phase === 'short') return 'text-status-mounted-text dark:text-dark-status-mounted-text'
+  if (pomodoro.phase === 'long') return 'text-status-draft-text dark:text-dark-status-draft-text'
+  return 'text-accent dark:text-accent-dark'
+})
+
+const phaseBarClass = computed(() => {
+  if (pomodoro.phase === 'short') return 'bg-status-mounted-text dark:bg-dark-status-mounted-text'
+  if (pomodoro.phase === 'long') return 'bg-status-draft-text dark:bg-dark-status-draft-text'
+  return 'bg-accent dark:bg-accent-dark'
+})
 </script>

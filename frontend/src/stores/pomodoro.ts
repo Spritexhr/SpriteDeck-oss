@@ -628,15 +628,15 @@ export const usePomodoroStore = defineStore('pomodoro', () => {
   })
 
   const phaseColor = computed(() => {
-    if (phase.value === 'short') return '#34C759'
-    if (phase.value === 'long') return '#0071e3'
-    return '#FF3B30'
+    if (phase.value === 'short') return '#2E6B47'
+    if (phase.value === 'long') return '#9A5B13'
+    return '#BD5836'
   })
 
   const phaseButtonClass = computed(() => {
-    if (phase.value === 'short') return 'bg-apple-green'
-    if (phase.value === 'long') return 'bg-apple-blue'
-    return 'bg-apple-red'
+    if (phase.value === 'short') return 'bg-status-mounted-text'
+    if (phase.value === 'long') return 'bg-status-draft-text'
+    return 'bg-accent'
   })
 
   const phaseLabel = computed(() => {

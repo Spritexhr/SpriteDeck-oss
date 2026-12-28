@@ -1,74 +1,146 @@
 <template>
-  <div class="max-w-5xl mx-auto space-y-5 py-1">
-    <!-- 考研冲刺倒计时主看板 -->
-    <div v-if="loading" class="h-72 rounded-3xl glass-card animate-pulse"></div>
-    <ExamCountdownCard v-else-if="countdown" :countdown="countdown" />
+  <div class="max-w-6xl mx-auto space-y-5">
+    <!-- 左对齐衬线页头：通用个人应试备考定位 -->
+    <PageHeader title="学习总览" :subtitle="subtitleText" />
 
-    <!-- 单行极简快捷跳转胶囊 -->
-    <nav
-      class="flex flex-wrap items-center justify-center gap-2.5 pt-1"
-      aria-label="快捷入口"
+    <!-- 条件式卡带升级提醒条 -->
+    <div
+      v-if="cartridgesStore.pendingUpdatesCount > 0"
+      role="status"
+      class="bg-status-draft-bg dark:bg-dark-status-draft-bg border border-status-draft-border dark:border-dark-status-draft-border text-status-draft-text dark:text-dark-status-draft-text rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs"
     >
+      <div class="flex items-center gap-2 min-w-0">
+        <ArrowUpCircle class="w-4 h-4 shrink-0" :stroke-width="1.5" aria-hidden="true" />
+        <span class="font-medium">
+          有 {{ cartridgesStore.pendingUpdatesCount }} 张已插卡带存在新版本，更新后可获取最新题目与解析。
+        </span>
+      </div>
+
       <router-link
-        v-for="item in quickLinks"
-        :key="item.path"
-        :to="item.path"
-        class="inline-flex items-center gap-2 px-4 py-2 rounded-full glass-card border border-black/[0.06] text-xs sm:text-sm font-medium text-apple-gray-700 hover:text-apple-blue hover:border-apple-blue/30 spring-hover spring-press"
+        to="/cartridges"
+        class="inline-flex items-center gap-1 font-semibold hover:underline shrink-0"
       >
-        <component :is="item.icon" class="w-4 h-4 shrink-0 opacity-75" />
-        <span>{{ item.label }}</span>
+        <span>前往更新</span>
+        <ArrowRight class="w-3.5 h-3.5 shrink-0" :stroke-width="1.5" aria-hidden="true" />
       </router-link>
-    </nav>
+    </div>
+
+    <!-- 主体 8:4 桌面双栏布局 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- 左主栏：进度主卡 + 双 Tab 近期记录 -->
+      <div class="lg:col-span-8 space-y-5 min-w-0">
+        <ExamCountdownCard
+          :countdown="countdown"
+          :stats="stats"
+          :loading="loading"
+        />
+
+        <DashboardRecentList
+          :mistakes="recentMistakes"
+          :notes="recentNotes"
+          :due-total="dueTotal"
+          :notes-total="notesTotal"
+          :loading="loading"
+        />
+      </div>
+
+      <!-- 右窄栏：本周节奏 + 卡带与今日专注 -->
+      <div class="lg:col-span-4 space-y-5 min-w-0">
+        <DashboardWeekCard
+          :countdown="countdown"
+          :loading="loading"
+        />
+
+        <DashboardStatusCard
+          :mounted-slots="cartridgesStore.slots"
+          :mounted-count="mountedCount"
+          :pending-updates-count="pendingUpdatesCount"
+          :focus-minutes-today="pomodoroStore.minutesToday"
+          :focus-rounds-today="pomodoroStore.doneToday"
+        />
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { h, ref, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { ArrowRight, ArrowUpCircle } from 'lucide-vue-next'
 import { api } from '@/api/client'
-import type { ExamCountdownData } from '@/types'
+import { useCartridgesStore } from '@/stores/cartridges'
+import { usePomodoroStore } from '@/stores/pomodoro'
+import type {
+  DashboardStats,
+  ExamCountdownData,
+  MistakeRecord,
+  SubjectSpark,
+} from '@/types'
+import PageHeader from '@/components/common/PageHeader.vue'
 import ExamCountdownCard from '@/components/common/ExamCountdownCard.vue'
+import DashboardWeekCard from '@/components/dashboard/DashboardWeekCard.vue'
+import DashboardStatusCard from '@/components/dashboard/DashboardStatusCard.vue'
+import DashboardRecentList from '@/components/dashboard/DashboardRecentList.vue'
+
+const cartridgesStore = useCartridgesStore()
+const pomodoroStore = usePomodoroStore()
 
 const loading = ref(true)
 const countdown = ref<ExamCountdownData | null>(null)
+const stats = ref<DashboardStats | null>(null)
+const recentMistakes = ref<MistakeRecord[]>([])
+const recentNotes = ref<SubjectSpark[]>([])
 
-const IconPaper = () => h('svg', { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', strokeWidth: 1.75 }, [
-  h('path', { strokeLinecap: 'round', strokeLinejoin: 'round', d: 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253' }),
-])
-const IconMistake = () => h('svg', { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', strokeWidth: 1.75 }, [
-  h('path', { strokeLinecap: 'round', strokeLinejoin: 'round', d: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z' }),
-])
-const IconDaily = () => h('svg', { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', strokeWidth: 1.75 }, [
-  h('path', { strokeLinecap: 'round', strokeLinejoin: 'round', d: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' }),
-])
-const IconMindmap = () => h('svg', { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', strokeWidth: 1.75 }, [
-  h('path', { strokeLinecap: 'round', strokeLinejoin: 'round', d: 'M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z' }),
-])
-const IconTree = () => h('svg', { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', strokeWidth: 1.75 }, [
-  h('path', { strokeLinecap: 'round', strokeLinejoin: 'round', d: 'M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10' }),
-])
-const IconNotes = () => h('svg', { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', strokeWidth: 1.75 }, [
-  h('path', { strokeLinecap: 'round', strokeLinejoin: 'round', d: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' }),
-])
+const subtitleText = computed(() => countdown.value?.title?.trim() || '个人备考工作台')
 
-const quickLinks = [
-  { label: '试卷库', path: '/questions', icon: IconPaper },
-  { label: '错题周复盘', path: '/mistakes', icon: IconMistake },
-  { label: '学习日常记', path: '/daily-log', icon: IconDaily },
-  { label: '知识思维导图', path: '/mindmap', icon: IconMindmap },
-  { label: '考点知识图谱', path: '/knowledge-tree', icon: IconTree },
-  { label: '学科笔记库', path: '/sparks', icon: IconNotes },
-]
+const dueTotal = computed(() => stats.value?.due_mistakes ?? recentMistakes.value.length)
+const notesTotal = computed(
+  () => stats.value?.total_notes ?? stats.value?.total_sparks ?? recentNotes.value.length
+)
 
-async function fetchCountdown() {
+const mountedCount = computed(() =>
+  cartridgesStore.slots.length > 0
+    ? cartridgesStore.mountedCount
+    : (stats.value?.mounted_cartridges_count ?? 0)
+)
+
+const pendingUpdatesCount = computed(() =>
+  cartridgesStore.slots.length > 0
+    ? cartridgesStore.pendingUpdatesCount
+    : (stats.value?.pending_updates_count ?? 0)
+)
+
+async function loadDashboard() {
+  loading.value = true
   try {
-    loading.value = true
-    countdown.value = await api.getCountdown()
+    const data = await api.getDashboardStats()
+    stats.value = data.stats ?? null
+    countdown.value = data.countdown ?? null
+    recentMistakes.value = Array.isArray(data.recent_due_mistakes)
+      ? data.recent_due_mistakes
+      : []
+    recentNotes.value = Array.isArray(data.recent_sparks) ? data.recent_sparks : []
+
+    if (!countdown.value) {
+      try {
+        countdown.value = await api.getCountdown()
+      } catch (err) {
+        console.error('Failed to load fallback countdown:', err)
+      }
+    }
   } catch (e) {
-    console.error('Failed to load countdown:', e)
+    console.error('Failed to load dashboard stats:', e)
+    try {
+      countdown.value = await api.getCountdown()
+    } catch (err) {
+      console.error('Failed to load countdown:', err)
+    }
   } finally {
     loading.value = false
   }
 }
 
-onMounted(fetchCountdown)
+onMounted(() => {
+  void loadDashboard()
+  void cartridgesStore.loadSlots()
+})
 </script>

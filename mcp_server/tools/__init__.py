@@ -7,6 +7,7 @@ from typing import Any
 
 from mcp_server.tools.auth_tools import register_auth_tools
 from mcp_server.tools.business_tools import register_business_tools
+from mcp_server.tools.cartridge_tools import register_cartridge_tools
 from mcp_server.tools.mindmap_tools import register_mindmap_tools
 from mcp_server.tools.mutation_tools import register_mutation_tools
 from mcp_server.tools.orm_tools import register_orm_tools
@@ -29,6 +30,7 @@ def register_all_tools(server: Any) -> None:
     register_upload_tools(server)
     register_quality_tools(server)
     register_mindmap_tools(server)
+    register_cartridge_tools(server)
 
 
 __all__ = ["register_all_tools"]

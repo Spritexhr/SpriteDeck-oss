@@ -106,17 +106,20 @@ def missing_paper_identity_message(paper_category, paper_sequence, year=None) ->
     return "请传入卷次 paper_sequence。真题类别填年份，模拟卷填该类别已有卷次。"
 
 
-def find_existing_subject(name: str):
-    """只查找已经存在的科目。名称或代码对不上时不新建。"""
+def find_existing_subject(name: str, owner=None):
+    """只查找已经存在的科目。传入 owner 时按 owner 精确查找，防止不同用户同名学科串号。名称或代码对不上时不新建。"""
     from apps.curriculum.models import Subject
 
     text = (name or "").strip()
     if not text:
         return None
-    found = Subject.objects.filter(name=text).first()
+    qs = Subject.objects.all()
+    if owner is not None:
+        qs = qs.filter(owner=owner)
+    found = qs.filter(name=text).first()
     if found is not None:
         return found
-    return Subject.objects.filter(code__iexact=text).first()
+    return qs.filter(code__iexact=text).first()
 
 
 def subject_paper_catalog(subject) -> str:

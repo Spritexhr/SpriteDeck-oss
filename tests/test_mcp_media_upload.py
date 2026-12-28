@@ -252,10 +252,16 @@ class McpMediaUploadEndToEndTests(TransactionTestCase):
         return asyncio.run(self.server.call_tool(name, payload))
 
     def test_upload_session_page_zip_direct_upload_and_tenant_isolation(self):
-        # 1. 无任何写权限的用户不能创建上传会话
+        # 1. 未认证请求与已禁用用户不能创建上传会话（普通用户零 Group 开箱可用）
+        unauth = asyncio.run(self.server.call_tool("django_create_upload_session", {"purpose": "mistake"}))
+        self.assertTrue(unauth.is_error)
+        self.assertEqual(_tool_payload(unauth)[0]["error_type"], "AUTHENTICATION_REQUIRED")
+
+        self.readonly.is_active = False
+        self.readonly.save(update_fields=["is_active"])
+        auth_manager._sessions[self.readonly_token].invalidate_cache()
         denied = self._call("django_create_upload_session", {"purpose": "mistake"}, token=self.readonly_token)
         self.assertTrue(denied.is_error)
-        self.assertEqual(_tool_payload(denied)[0]["error_type"], "PERMISSION_DENIED")
 
         # 2. 管理员创建上传会话，GET 上传页返回 200 + CSP nonce
         created = self._call(

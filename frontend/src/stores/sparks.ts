@@ -29,10 +29,11 @@ function getInitialFilters(): SparkFilters {
   return defaultFilters
 }
 
-function getInitialSelectedId(): number | null {
+function getInitialSelectedId(): string | number | null {
   try {
     const saved = sessionStorage.getItem(STORAGE_LAST_ID_KEY)
     if (saved) {
+      if (saved.startsWith('crn-')) return saved
       const id = parseInt(saved, 10)
       if (!isNaN(id) && id > 0) return id
     }
@@ -45,7 +46,7 @@ function getInitialSelectedId(): number | null {
 export const useSparksStore = defineStore('sparks', () => {
   const filters = reactive<SparkFilters>(getInitialFilters())
   const sparks = ref<SubjectSpark[]>([])
-  const selectedNoteId = ref<number | null>(getInitialSelectedId())
+  const selectedNoteId = ref<string | number | null>(getInitialSelectedId())
   const isInitialized = ref<boolean>(false)
 
   function persistState() {
@@ -61,7 +62,7 @@ export const useSparksStore = defineStore('sparks', () => {
     }
   }
 
-  function setSelectedNoteId(id: number | null) {
+  function setSelectedNoteId(id: string | number | null) {
     selectedNoteId.value = id
     persistState()
   }

@@ -33,7 +33,12 @@ class SubjectSparkAdmin(TenantIsolationAdminMixin, admin.ModelAdmin):
         "subject__name",
         "chapter__name",
     ]
-    filter_horizontal = ["related_mistakes", "knowledge_points"]
+    filter_horizontal = [
+        "related_mistakes",
+        "knowledge_points",
+        "related_questions",
+        "related_cartridge_questions",
+    ]
     autocomplete_fields = ["subject", "chapter"]
     readonly_fields = ["image_preview_card", "spark_content_preview_card"]
     list_per_page = 20
@@ -46,6 +51,8 @@ class SubjectSparkAdmin(TenantIsolationAdminMixin, admin.ModelAdmin):
                 "note_type",
                 "related_mistakes",
                 "knowledge_points",
+                "related_questions",
+                "related_cartridge_questions",
             )
         }),
         ("📖 笔记核心正文与配图 (支持 Markdown / LaTeX)", {
@@ -84,14 +91,19 @@ class SubjectSparkAdmin(TenantIsolationAdminMixin, admin.ModelAdmin):
     subject_badge.short_description = "所属学科"
 
     def mistakes_count_badge(self, obj):
-        count = obj.related_mistakes.count()
-        if count > 0:
+        kp_count = obj.knowledge_points.count()
+        m_count = obj.related_mistakes.count()
+        q_count = obj.related_questions.count() + obj.related_cartridge_questions.count()
+        if kp_count or m_count or q_count:
             return format_html(
-                '<span class="badge" style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; font-weight:600;">📌 {} 个实战例题</span>',
-                count,
+                '<span class="badge" style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; font-weight:600;">'
+                '考点 {} · 错题 {} · 题目 {}</span>',
+                kp_count,
+                m_count,
+                q_count,
             )
-        return format_html('<span class="text-muted" style="font-size:11px;">未关联例题</span>')
-    mistakes_count_badge.short_description = "关联错题"
+        return format_html('<span class="text-muted" style="font-size:11px;">未关联</span>')
+    mistakes_count_badge.short_description = "关联内容"
 
     def spark_content_preview_card(self, obj):
         if not obj or not obj.id or not obj.content:

@@ -23,8 +23,8 @@ class SubjectQuestionTypeTestCase(TestCase):
         self.client = Client()
         self.client.force_login(self.user)
 
-        self.math_sub = Subject.objects.create(name="测试数学", code="test_math")
-        self.chem_sub = Subject.objects.create(name="测试政治", code="test_politics")
+        self.math_sub = Subject.objects.create(owner=self.user, name="测试数学", code="test_math")
+        self.chem_sub = Subject.objects.create(owner=self.user, name="测试政治", code="test_politics")
 
         # 为测试数学配置题型
         self.math_choice = SubjectQuestionType.objects.create(

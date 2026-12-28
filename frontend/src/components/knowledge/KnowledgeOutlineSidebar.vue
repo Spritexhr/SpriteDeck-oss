@@ -1,234 +1,302 @@
 <template>
-  <!-- 第 1 栏：章节大纲树 (左侧，宽 280px / lg:w-72 xl:w-80) -->
+  <!-- 第 1 栏：学科与章节大纲树 -->
   <aside
-    class="w-full lg:w-72 xl:w-80 shrink-0 border-r border-black/[0.06] flex flex-col bg-[#F5F5F7] select-none"
+    class="w-full lg:w-[244px] xl:w-[268px] shrink-0 border-r border-border-subtle dark:border-dark-border-subtle flex flex-col bg-surface-canvas dark:bg-dark-surface-canvas min-h-0"
     :class="visibleOnMobile ? 'flex' : 'hidden lg:flex'"
   >
-    <!-- 栏头：考研学科抽屉选择器 + 重要度筛选 + 全局检索 -->
-    <div class="p-2.5 border-b border-black/[0.06] bg-white/80 backdrop-blur-apple flex flex-col gap-2 shrink-0 relative z-30">
-      <!-- 学科切换下拉卡片按钮 -->
+    <!-- 顶部筛选头：学科下拉 + 检索框 + 重要度分段 -->
+    <div class="p-3 border-b border-border-subtle dark:border-dark-border-subtle space-y-2.5 shrink-0 relative z-20">
+      <!-- 自定义学科选择器（无原生 Emoji 下拉畸变） -->
       <div class="relative">
         <button
-          @click="subjectDrawerOpen = !subjectDrawerOpen"
           type="button"
-          class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-black/[0.03] hover:bg-black/[0.06] active:bg-black/[0.09] border border-black/[0.06] transition-all group select-none spring-press"
-          :class="subjectDrawerOpen ? 'ring-2 ring-apple-blue/25 bg-white border-apple-blue/40 shadow-apple-sm' : ''"
-          title="点击切换考研学科"
+          aria-label="选择学科或卡带"
+          :aria-expanded="subjectDrawerOpen"
+          class="relative z-40 w-full h-9 px-3 rounded-lg bg-surface-card dark:bg-dark-surface-card border border-border-strong dark:border-dark-border-strong hover:border-ink-muted dark:hover:border-dark-ink-muted flex items-center justify-between gap-2 text-left transition-colors"
+          :class="subjectDrawerOpen ? 'border-accent dark:border-accent-dark ring-1 ring-accent/20 dark:ring-accent-dark/25' : ''"
+          @click="subjectDrawerOpen = !subjectDrawerOpen"
         >
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="text-base shrink-0 leading-none">{{ currentSubjectIcon }}</span>
-            <span class="text-xs sm:text-sm font-bold text-apple-gray-900 truncate">
-              {{ currentSubjectDisplayName }}
+          <span class="flex items-center gap-2 min-w-0">
+            <component
+              :is="currentSubjectLucide"
+              class="w-4 h-4 text-ink-secondary dark:text-dark-ink-secondary shrink-0"
+              :stroke-width="1.5"
+              aria-hidden="true"
+            />
+            <span class="text-xs font-medium text-ink-primary dark:text-dark-ink-primary truncate">
+              {{ currentSubjectLabel }}
             </span>
-            <span class="text-[10px] font-mono px-1.5 py-0.2 rounded-md bg-black/[0.05] text-apple-gray-600 font-semibold shrink-0">
+          </span>
+          <span class="flex items-center gap-1.5 shrink-0">
+            <span class="text-xs font-mono tabular-nums text-ink-muted dark:text-dark-ink-muted">
               {{ currentSubjectKpCount }}
             </span>
-          </div>
-          <div class="flex items-center gap-1 shrink-0 ml-1">
-            <svg
-              class="w-3.5 h-3.5 text-apple-gray-400 group-hover:text-apple-gray-700 transition-transform duration-200"
-              :class="subjectDrawerOpen ? 'rotate-180 text-apple-blue' : ''"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-            >
-              <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-            </svg>
-          </div>
+            <ChevronDown
+              class="w-3.5 h-3.5 text-ink-muted dark:text-dark-ink-muted transition-transform duration-150"
+              :class="subjectDrawerOpen ? 'rotate-180 text-accent dark:text-accent-dark' : ''"
+              :stroke-width="1.5"
+              aria-hidden="true"
+            />
+          </span>
         </button>
 
-        <!-- 遮罩层 (点击外部任意区域关闭抽屉) -->
+        <!-- 点击外部关闭遮罩 -->
         <div
           v-if="subjectDrawerOpen"
+          class="fixed inset-0 z-30"
           @click="subjectDrawerOpen = false"
-          class="fixed inset-0 z-40"
         ></div>
 
-        <!-- 下拉抽屉菜单 (Apple Floating Popover) -->
-        <transition name="apple-dropdown">
+        <!-- 学科选择浮层 -->
+        <transition name="kt-dropdown">
           <div
             v-if="subjectDrawerOpen"
-            class="absolute left-0 right-0 top-[calc(100%+6px)] z-50 bg-white/95 backdrop-blur-xl border border-black/[0.08] rounded-2xl shadow-apple-modal p-1.5 space-y-1"
+            class="absolute left-0 right-0 top-[calc(100%+6px)] z-40 bg-surface-card dark:bg-dark-surface-card border border-border-strong dark:border-dark-border-strong rounded-xl shadow-overlay-light dark:shadow-overlay-dark p-1.5 space-y-0.5 max-h-80 overflow-y-auto"
           >
-            <!-- 🌟 全部学科 -->
             <button
               type="button"
-              @click="onSelectSubjectFromDrawer(null)"
-              class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all select-none spring-press"
-              :class="selectedSubjectId === null
-                ? 'bg-apple-blue text-white shadow-apple-sm font-bold'
-                : 'text-apple-gray-800 hover:bg-black/[0.04] font-medium'"
+              class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs transition-colors"
+              :class="!selectedSubjectKey
+                ? 'bg-surface-inset dark:bg-dark-surface-inset text-ink-primary dark:text-dark-ink-primary font-medium'
+                : 'text-ink-secondary dark:text-dark-ink-secondary hover:bg-surface-inset/60 dark:hover:bg-dark-surface-inset/60 hover:text-ink-primary dark:hover:text-dark-ink-primary'"
+              @click="pickSubject('')"
             >
-              <div class="flex items-center gap-2">
-                <span class="text-sm">🌟</span>
-                <span>全部学科体系</span>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <span
-                  class="text-[10px] font-mono px-1.5 py-0.2 rounded-md"
-                  :class="selectedSubjectId === null ? 'bg-white/20 text-white' : 'bg-black/[0.05] text-apple-gray-500'"
-                >
-                  {{ totalKpCount }}
-                </span>
-                <span v-if="selectedSubjectId === null" class="text-xs font-bold">✓</span>
-              </div>
+              <span class="flex items-center gap-2 min-w-0">
+                <Layers class="w-3.5 h-3.5 shrink-0" :stroke-width="1.5" aria-hidden="true" />
+                <span class="truncate">全部学科 / 卡带</span>
+              </span>
+              <span class="flex items-center gap-1.5 shrink-0">
+                <span class="font-mono tabular-nums text-ink-muted dark:text-dark-ink-muted">{{ totalKpCount }}</span>
+                <Check v-if="!selectedSubjectKey" class="w-3.5 h-3.5 text-accent dark:text-accent-dark" :stroke-width="2" />
+              </span>
             </button>
 
-            <div class="h-px bg-black/[0.06] my-1 mx-1"></div>
+            <div class="h-px bg-border-subtle dark:bg-dark-border-subtle my-1 mx-1.5"></div>
 
-            <!-- 各学科条目 -->
             <button
               v-for="sub in tree"
-              :key="sub.id"
+              :key="String(sub.id)"
               type="button"
-              @click="onSelectSubjectFromDrawer(sub.id)"
-              class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all select-none spring-press"
-              :class="selectedSubjectId === sub.id
-                ? 'bg-apple-blue text-white shadow-apple-sm font-bold'
-                : 'text-apple-gray-800 hover:bg-black/[0.04] font-medium'"
+              class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs transition-colors"
+              :class="selectedSubjectKey === String(sub.id)
+                ? 'bg-surface-inset dark:bg-dark-surface-inset text-ink-primary dark:text-dark-ink-primary font-medium'
+                : 'text-ink-secondary dark:text-dark-ink-secondary hover:bg-surface-inset/60 dark:hover:bg-dark-surface-inset/60 hover:text-ink-primary dark:hover:text-dark-ink-primary'"
+              @click="pickSubject(String(sub.id))"
             >
-              <div class="flex items-center gap-2 truncate">
-                <span class="text-sm shrink-0">{{ getSubjectIcon(sub.name) }}</span>
-                <span class="truncate">{{ sub.name }}</span>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0 ml-1">
+              <span class="flex items-center gap-2 min-w-0">
+                <component
+                  :is="resolveSubjectIcon(sub)"
+                  class="w-3.5 h-3.5 shrink-0"
+                  :stroke-width="1.5"
+                  aria-hidden="true"
+                />
+                <span class="truncate">{{ stripLeadingEmoji(sub.name) }}</span>
                 <span
-                  class="text-[10px] font-mono px-1.5 py-0.2 rounded-md"
-                  :class="selectedSubjectId === sub.id ? 'bg-white/20 text-white' : 'bg-black/[0.05] text-apple-gray-500'"
+                  v-if="sub.is_readonly"
+                  class="text-[11px] px-1.5 py-0.5 rounded bg-surface-inset dark:bg-dark-surface-inset border border-border-subtle dark:border-dark-border-subtle text-ink-muted dark:text-dark-ink-muted leading-none shrink-0"
                 >
-                  {{ getSubjectKpCount(sub) }}
+                  卡带
                 </span>
-                <span v-if="selectedSubjectId === sub.id" class="text-xs font-bold">✓</span>
-              </div>
+              </span>
+              <span class="flex items-center gap-1.5 shrink-0">
+                <span class="font-mono tabular-nums text-ink-muted dark:text-dark-ink-muted">{{ countSubjectKps(sub) }}</span>
+                <Check
+                  v-if="selectedSubjectKey === String(sub.id)"
+                  class="w-3.5 h-3.5 text-accent dark:text-accent-dark"
+                  :stroke-width="2"
+                />
+              </span>
             </button>
           </div>
         </transition>
       </div>
 
-      <!-- 第二行：重要度过滤 + 全局 Spotlight 检索按钮 -->
-      <div class="flex items-center justify-between gap-1.5 pt-0.5">
-        <div class="flex items-center gap-1 text-[11px] font-semibold text-apple-gray-500">
-          <span class="shrink-0 text-apple-gray-400">重要度</span>
-          <select
-            :value="minImportance"
-            @change="emit('update:minImportance', Number(($event.target as HTMLSelectElement).value))"
-            class="apple-select h-6 text-[11px] font-semibold py-0 pl-1.5 pr-4 rounded-lg bg-black/[0.03] border-black/[0.06] text-apple-gray-700 cursor-pointer"
-            title="筛选考点重要度"
-          >
-            <option :value="0">全部</option>
-            <option :value="3">⭐ 3+ 常考</option>
-            <option :value="4">⭐ 4+ 核心</option>
-            <option :value="5">⭐ 5 必背</option>
-          </select>
-        </div>
-
-        <!-- 全局检索入口 (触发 Spotlight ⌘K) -->
+      <!-- 检索输入框（独占整行，避免挤压截断） -->
+      <div class="relative">
+        <Search
+          class="w-3.5 h-3.5 text-ink-muted dark:text-dark-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+          :stroke-width="1.5"
+          aria-hidden="true"
+        />
+        <input
+          :value="searchQuery"
+          type="text"
+          placeholder="检索考点名称或章节..."
+          class="w-full h-8 pl-8 pr-7 rounded-lg bg-surface-card dark:bg-dark-surface-card border border-border-strong dark:border-dark-border-strong text-xs text-ink-primary dark:text-dark-ink-primary placeholder:text-ink-muted dark:placeholder:text-dark-ink-muted focus:outline-none focus:border-accent dark:focus:border-accent-dark focus:ring-1 focus:ring-accent/20 dark:focus:ring-accent-dark/25 transition-colors"
+          @input="emit('update:searchQuery', ($event.target as HTMLInputElement).value)"
+        />
         <button
-          @click="triggerGlobalSearch"
+          v-if="searchQuery"
           type="button"
-          class="h-6 px-2 rounded-lg bg-black/[0.03] hover:bg-black/[0.06] text-apple-gray-600 hover:text-apple-blue flex items-center gap-1 text-[11px] font-medium transition-colors spring-press shrink-0"
-          title="打开全局 Spotlight 检索 (⌘K)"
+          class="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded text-ink-muted hover:text-ink-primary dark:text-dark-ink-muted dark:hover:text-dark-ink-primary transition-colors"
+          title="清除检索"
+          @click="emit('update:searchQuery', '')"
         >
-          <svg class="w-3 h-3 text-apple-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          <span>全局检索</span>
-          <kbd class="text-[9px] font-mono px-1 py-0.2 rounded bg-white border border-black/10 text-apple-gray-500 font-bold">⌘K</kbd>
+          <X class="w-3.5 h-3.5" :stroke-width="1.5" />
         </button>
+      </div>
+
+      <!-- 星级筛选分段条（彻底杜绝 select 文字截断） -->
+      <div class="flex items-center justify-between gap-2">
+        <span class="flex items-center gap-1 text-xs text-ink-muted dark:text-dark-ink-muted shrink-0">
+          <Star class="w-3 h-3 text-status-draft-text dark:text-dark-status-draft-text" :stroke-width="1.5" aria-hidden="true" />
+          <span>星级</span>
+        </span>
+        <div class="inline-flex items-center flex-1 p-0.5 rounded-lg bg-surface-inset dark:bg-dark-surface-inset border border-border-subtle dark:border-dark-border-subtle">
+          <button
+            v-for="opt in importanceOptions"
+            :key="opt.value"
+            type="button"
+            class="flex-1 py-1 rounded-md text-xs leading-none transition-colors tabular-nums"
+            :class="minImportance === opt.value
+              ? 'bg-surface-card dark:bg-dark-surface-card text-ink-primary dark:text-dark-ink-primary font-medium border border-border-subtle dark:border-dark-border-subtle'
+              : 'text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary border border-transparent'"
+            @click="emit('update:minImportance', opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
       </div>
     </div>
 
-    <!-- 搜索匹配结果平铺清单 -->
-    <div v-if="searchQuery.trim()" class="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-1.5 pb-12">
-      <div class="px-2.5 py-1.5 rounded-xl bg-apple-blue/10 border border-apple-blue/20 text-xs flex items-center justify-between text-apple-blue">
-        <span class="font-semibold truncate">检索：“{{ searchQuery }}” ({{ searchFilteredKps.length }})</span>
-        <button type="button" @click="emit('clear-search')" class="font-bold underline text-[11px] shrink-0 ml-1">
+    <!-- 搜索平铺结果 -->
+    <div v-if="searchQuery.trim()" class="flex-1 min-h-0 overflow-y-auto p-3 space-y-2 pb-12">
+      <div class="flex items-center justify-between px-1 pb-1 text-xs">
+        <span class="text-ink-secondary dark:text-dark-ink-secondary truncate">
+          匹配 <span class="font-mono tabular-nums font-medium text-ink-primary dark:text-dark-ink-primary">{{ searchFilteredKps.length }}</span> 个考点
+        </span>
+        <button
+          type="button"
+          class="text-accent dark:text-accent-dark hover:underline font-medium shrink-0"
+          @click="emit('update:searchQuery', '')"
+        >
           返回目录
         </button>
       </div>
-      <div v-if="searchFilteredKps.length === 0" class="p-8 text-center text-xs text-apple-gray-500 space-y-1">
-        <p class="font-semibold text-apple-gray-700">未检索到相关考点</p>
-        <p class="text-[11px] text-apple-gray-400">可尝试搜索定理、公式、命题关键字</p>
-      </div>
+
       <div
-        v-for="kp in searchFilteredKps"
-        :key="kp.id"
-        @click="emit('select-kp-direct', kp)"
-        class="p-2.5 rounded-xl border transition-all cursor-pointer space-y-1 relative spring-press"
-        :class="activeKpId === kp.id
-          ? 'bg-blue-500/[0.08] text-apple-blue border-apple-blue/40 shadow-apple-sm font-semibold'
-          : 'bg-white hover:bg-white/90 border-black/[0.06] text-apple-gray-800 shadow-xs'"
+        v-if="searchFilteredKps.length === 0"
+        class="py-10 px-4 text-center text-xs text-ink-muted dark:text-dark-ink-muted"
       >
-        <div class="flex items-center justify-between gap-1">
-          <span class="font-bold text-xs truncate leading-snug">{{ kp.name }}</span>
-          <span class="text-[10px] font-mono shrink-0 px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-700 font-bold">
-            ⭐{{ kp.importance }}
+        未找到匹配考点，请尝试其他关键词
+      </div>
+
+      <button
+        v-for="kp in searchFilteredKps"
+        :key="String(kp.id)"
+        type="button"
+        class="w-full text-left p-2.5 rounded-lg border transition-colors space-y-1 relative"
+        :class="String(activeKpId) === String(kp.id)
+          ? 'bg-surface-card dark:bg-dark-surface-card border-accent/60 dark:border-accent-dark/60 ring-1 ring-accent/15 dark:ring-accent-dark/20'
+          : 'bg-surface-card dark:bg-dark-surface-card border-border-subtle dark:border-dark-border-subtle hover:border-border-strong dark:hover:border-dark-border-strong'"
+        @click="emit('select-kp-direct', kp)"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-ink-primary dark:text-dark-ink-primary truncate">
+            {{ stripLeadingEmoji(kp.name) }}
+          </span>
+          <span class="flex items-center gap-0.5 text-xs font-mono tabular-nums text-status-draft-text dark:text-dark-status-draft-text shrink-0">
+            <Star class="w-3 h-3" :stroke-width="1.5" aria-hidden="true" />
+            <span>{{ kp.importance }}</span>
           </span>
         </div>
-        <div class="flex items-center justify-between text-[11px] text-apple-gray-500">
-          <span class="truncate">{{ kp.subject_name }} · {{ kp.chapter_name }}</span>
-          <span v-if="kp.frequency" class="shrink-0 font-mono text-apple-blue font-medium">{{ kp.frequency }}考</span>
+        <div class="flex items-center gap-1.5 text-xs text-ink-muted dark:text-dark-ink-muted truncate">
+          <span v-if="kp.is_readonly" class="shrink-0">卡带 ·</span>
+          <span class="truncate">{{ stripLeadingEmoji(kp.subject_name) }} · {{ stripLeadingEmoji(kp.chapter_name) }}</span>
         </div>
-      </div>
+      </button>
     </div>
 
-    <!-- 正常模式：大纲树结构 (底部留足 pb-12 防遮挡) -->
-    <div v-else class="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-3 pb-12">
-      <div v-for="sub in filteredTree" :key="sub.id" class="space-y-1.5">
-        <!-- 学科徽章 -->
-        <div class="px-2.5 py-1.5 rounded-xl bg-black/[0.03] text-apple-gray-900 font-bold text-xs flex items-center justify-between">
-          <span class="tracking-tight flex items-center gap-1">
-            <span>{{ getSubjectIcon(sub.name) }}</span>
-            <span>{{ sub.name }}</span>
-          </span>
-          <span class="text-[10px] px-1.5 py-0.2 rounded-md bg-white border border-black/[0.06] text-apple-gray-600 font-mono">
-            {{ sub.question_count }} 题
-          </span>
+    <!-- 正常模式：学科 / 章 / 小节大纲树 -->
+    <div v-else class="flex-1 min-h-0 overflow-y-auto p-3 space-y-5 pb-12">
+      <div v-for="sub in filteredTree" :key="String(sub.id)" class="space-y-1.5">
+        <!-- 学科分组头（克制暖纸排版，去除艳绿/亮蓝胶囊） -->
+        <div class="px-2 pb-1 space-y-0.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="flex items-center gap-1.5 min-w-0 text-xs font-semibold text-ink-primary dark:text-dark-ink-primary">
+              <component
+                :is="resolveSubjectIcon(sub)"
+                class="w-3.5 h-3.5 text-ink-secondary dark:text-dark-ink-secondary shrink-0"
+                :stroke-width="1.5"
+                aria-hidden="true"
+              />
+              <span class="truncate">{{ stripLeadingEmoji(sub.name) }}</span>
+            </span>
+            <span class="text-xs font-mono tabular-nums text-ink-muted dark:text-dark-ink-muted shrink-0">
+              {{ sub.question_count }} 题
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap pl-5 text-xs text-ink-muted dark:text-dark-ink-muted">
+            <span v-if="sub.is_readonly" class="inline-flex items-center gap-1 truncate max-w-full">
+              <Disc3 class="w-3 h-3 shrink-0" :stroke-width="1.5" aria-hidden="true" />
+              <span class="truncate">
+                {{ sub.source_meta?.cartridge_title || '卡带只读' }}
+                <template v-if="sub.source_meta?.version"> v{{ sub.source_meta.version }}</template>
+              </span>
+            </span>
+            <span v-else>个人</span>
+            <span v-if="sub.subject_tag" class="opacity-60" aria-hidden="true">·</span>
+            <span v-if="sub.subject_tag" class="font-mono text-ink-muted dark:text-dark-ink-muted">
+              #{{ sub.subject_tag }}
+            </span>
+          </div>
         </div>
 
-        <!-- 大章与小节树 -->
-        <div class="space-y-1 pl-1">
-          <div v-for="ch in sub.chapters" :key="ch.id" class="space-y-0.5">
-            <!-- 大章标题 -->
-            <div
-              @click="emit('click-top-chapter', ch, sub.name)"
-              class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-apple-gray-800 flex items-center justify-between tracking-tight cursor-pointer hover:bg-black/[0.04] transition-colors select-none spring-press"
-              :class="selectedChapter?.id === ch.id && (!ch.sub_chapters || !ch.sub_chapters.length) ? 'bg-apple-blue/10 text-apple-blue' : ''"
-              :title="ch.name"
+        <!-- 章节树 -->
+        <div class="space-y-0.5">
+          <div v-for="ch in sub.chapters" :key="String(ch.id)" class="space-y-0.5">
+            <!-- 大章 -->
+            <button
+              type="button"
+              class="w-full relative px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 text-left transition-colors"
+              :class="isChapterActive(ch, true)
+                ? 'bg-surface-inset dark:bg-dark-surface-inset text-ink-primary dark:text-dark-ink-primary font-medium'
+                : 'text-ink-primary dark:text-dark-ink-primary font-medium hover:bg-surface-inset/60 dark:hover:bg-dark-surface-inset/60'"
+              :title="stripLeadingEmoji(ch.name)"
+              @click="emit('click-top-chapter', ch, sub)"
             >
-              <span class="truncate">{{ ch.name }}</span>
-              <span class="text-[10px] px-1.5 py-0.2 rounded-md bg-black/[0.04] text-apple-gray-600 font-mono shrink-0 ml-1">
-                {{ ch.question_count }} 题
+              <span
+                v-if="isChapterActive(ch, true)"
+                class="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full bg-accent dark:bg-accent-dark"
+                aria-hidden="true"
+              ></span>
+              <span class="truncate">{{ stripLeadingEmoji(ch.name) }}</span>
+              <span class="text-xs font-mono tabular-nums text-ink-muted dark:text-dark-ink-muted shrink-0">
+                {{ ch.question_count }}
               </span>
-            </div>
+            </button>
 
-            <!-- 小节分支 -->
-            <div v-if="ch.sub_chapters && ch.sub_chapters.length" class="pl-2 ml-2 border-l border-black/[0.08] space-y-0.5">
-              <div
+            <!-- 小节 -->
+            <div
+              v-if="ch.sub_chapters && ch.sub_chapters.length"
+              class="ml-3 pl-2.5 border-l border-border-subtle dark:border-dark-border-subtle space-y-0.5"
+            >
+              <button
                 v-for="sch in ch.sub_chapters"
-                :key="sch.id"
-                @click="emit('select-chapter', sch, sub.name)"
-                class="px-2.5 py-1.5 rounded-xl text-xs cursor-pointer transition-all flex items-center justify-between select-none spring-press group"
-                :class="selectedChapter?.id === sch.id
-                  ? 'bg-apple-blue text-white font-bold shadow-apple-sm'
-                  : 'text-apple-gray-700 hover:bg-black/[0.04] hover:text-apple-gray-900'"
-                :title="sch.name"
+                :key="String(sch.id)"
+                type="button"
+                class="w-full relative px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 text-left transition-colors"
+                :class="String(selectedChapter?.id) === String(sch.id)
+                  ? 'bg-surface-inset dark:bg-dark-surface-inset text-ink-primary dark:text-dark-ink-primary font-medium'
+                  : 'text-ink-secondary dark:text-dark-ink-secondary hover:bg-surface-inset/60 dark:hover:bg-dark-surface-inset/60 hover:text-ink-primary dark:hover:text-dark-ink-primary'"
+                :title="stripLeadingEmoji(sch.name)"
+                @click="emit('select-chapter', sch, sub)"
               >
-                <div class="flex items-center min-w-0 mr-1.5">
-                  <span
-                    class="w-1.5 h-1.5 rounded-full shrink-0 mr-2 transition-colors"
-                    :class="selectedChapter?.id === sch.id ? 'bg-white' : 'bg-apple-gray-400 group-hover:bg-apple-blue'"
-                  ></span>
-                  <span class="truncate">{{ sch.name }}</span>
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
-                  <span
-                    class="text-[10px] px-1.5 py-0.2 rounded-md font-mono"
-                    :class="selectedChapter?.id === sch.id ? 'bg-white/20 text-white' : 'bg-black/[0.04] text-apple-gray-600 group-hover:bg-black/[0.06]'"
-                  >
-                    {{ filterKpsByImportance(sch.knowledge_points).length }} 考点
-                  </span>
-                </div>
-              </div>
+                <span
+                  v-if="String(selectedChapter?.id) === String(sch.id)"
+                  class="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full bg-accent dark:bg-accent-dark"
+                  aria-hidden="true"
+                ></span>
+                <span class="truncate">{{ stripLeadingEmoji(sch.name) }}</span>
+                <span
+                  class="text-xs font-mono tabular-nums shrink-0"
+                  :class="String(selectedChapter?.id) === String(sch.id)
+                    ? 'text-ink-primary dark:text-dark-ink-primary'
+                    : 'text-ink-muted dark:text-dark-ink-muted'"
+                >
+                  {{ filterKpsByImportance(sch.knowledge_points).length }}
+                </span>
+              </button>
             </div>
           </div>
         </div>
@@ -238,56 +306,136 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { getSubjectIcon, getSubjectKpCount } from '@/composables/useKnowledgeTreeState'
+import { ref, computed, watch, onUnmounted } from 'vue'
+import {
+  BookMarked,
+  Calculator,
+  Check,
+  ChevronDown,
+  Cpu,
+  Disc3,
+  FlaskConical,
+  Landmark,
+  Languages,
+  Layers,
+  Search,
+  Star,
+  X,
+} from 'lucide-vue-next'
+import { stripLeadingEmoji } from '@/utils/choiceCheck'
 
-defineProps<{
+const props = defineProps<{
   tree: any[]
   filteredTree: any[]
-  selectedSubjectId: number | null
-  currentSubjectDisplayName: string
-  currentSubjectIcon: string
-  currentSubjectKpCount: number
-  totalKpCount: number
+  selectedSubjectKey: string
   minImportance: number
   searchQuery: string
   searchFilteredKps: any[]
   selectedChapter: any | null
-  activeKpId: number | null
+  activeKpId: string | number | null
+  totalKpCount: number
   visibleOnMobile: boolean
   filterKpsByImportance: (kps: any[]) => any[]
 }>()
 
 const emit = defineEmits<{
-  'select-subject': [subId: number | null]
+  'select-subject': [key: string]
   'update:minImportance': [value: number]
-  'clear-search': []
+  'update:searchQuery': [value: string]
   'select-kp-direct': [kp: any]
-  'click-top-chapter': [chapter: any, subjectName: string]
-  'select-chapter': [chapter: any, subjectName: string]
+  'click-top-chapter': [chapter: any, subject: any]
+  'select-chapter': [chapter: any, subject: any]
 }>()
 
 const subjectDrawerOpen = ref(false)
 
-function onSelectSubjectFromDrawer(subId: number | null) {
-  emit('select-subject', subId)
+const importanceOptions = [
+  { value: 0, label: '全部' },
+  { value: 3, label: '3+' },
+  { value: 4, label: '4+' },
+  { value: 5, label: '5' },
+]
+
+function countSubjectKps(sub: any): number {
+  let count = 0
+  for (const ch of sub?.chapters || []) {
+    for (const sch of ch.sub_chapters || []) {
+      count += (sch.knowledge_points || []).length
+    }
+    count += (ch.direct_kps || []).length
+  }
+  return count
+}
+
+function resolveSubjectIcon(sub: any) {
+  if (sub?.is_readonly) return Disc3
+  const name = String(sub?.name || '')
+  if (name.includes('数学')) return Calculator
+  if (name.includes('化工')) return FlaskConical
+  if (name.includes('英语')) return Languages
+  if (name.includes('政治')) return Landmark
+  if (name.includes('408') || name.includes('计算机')) return Cpu
+  return BookMarked
+}
+
+const currentSubjectObj = computed(() => {
+  if (!props.selectedSubjectKey) return null
+  return props.tree.find(s => String(s.id) === props.selectedSubjectKey) || null
+})
+
+const currentSubjectLabel = computed(() => {
+  if (!currentSubjectObj.value) return '全部学科 / 卡带'
+  return stripLeadingEmoji(currentSubjectObj.value.name)
+})
+
+const currentSubjectLucide = computed(() => {
+  if (!currentSubjectObj.value) return Layers
+  return resolveSubjectIcon(currentSubjectObj.value)
+})
+
+const currentSubjectKpCount = computed(() => {
+  if (!currentSubjectObj.value) return props.totalKpCount
+  return countSubjectKps(currentSubjectObj.value)
+})
+
+function isChapterActive(ch: any, requireLeaf: boolean): boolean {
+  if (String(props.selectedChapter?.id) !== String(ch.id)) return false
+  if (requireLeaf && ch.sub_chapters?.length) return false
+  return true
+}
+
+function pickSubject(key: string) {
+  emit('select-subject', key)
   subjectDrawerOpen.value = false
 }
 
-function triggerGlobalSearch() {
-  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }))
+function onWindowKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && subjectDrawerOpen.value) {
+    subjectDrawerOpen.value = false
+  }
 }
+
+watch(subjectDrawerOpen, (open) => {
+  if (open) {
+    window.addEventListener('keydown', onWindowKeydown)
+  } else {
+    window.removeEventListener('keydown', onWindowKeydown)
+  }
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', onWindowKeydown)
+})
 </script>
 
 <style scoped>
-/* 下拉抽屉动画 (Apple Floating Dropdown) */
-.apple-dropdown-enter-active,
-.apple-dropdown-leave-active {
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+.kt-dropdown-enter-active,
+.kt-dropdown-leave-active {
+  transition: opacity 0.14s ease, transform 0.14s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.apple-dropdown-enter-from,
-.apple-dropdown-leave-to {
+.kt-dropdown-enter-from,
+.kt-dropdown-leave-to {
   opacity: 0;
-  transform: translateY(-8px) scale(0.97);
+  transform: translateY(-4px) scale(0.985);
 }
 </style>

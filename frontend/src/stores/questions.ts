@@ -15,6 +15,17 @@ export interface QuestionFilters {
   has_diagram: boolean
 }
 
+export interface QuestionSubjectMeta {
+  id: number | string
+  name: string
+  code: string
+  subject_tag?: string
+  subject_name?: string
+  question_count: number
+  is_readonly?: boolean
+  cartridge_id?: number
+}
+
 export type QuestionViewMode = 'shelf' | 'questions'
 
 const STORAGE_FILTERS_KEY = 'knowledge_question_filters'
@@ -101,16 +112,16 @@ export const useQuestionsStore = defineStore('questions', () => {
   const questions = ref<Question[]>([])
 
   // 元数据缓存（避免重复调用 /meta/ 接口）
-  const subjectsList = ref<Array<{ id: number; name: string; code: string; question_count: number }>>([])
+  const subjectsList = ref<QuestionSubjectMeta[]>([])
   const allChaptersList = ref<Chapter[]>([])
   const yearsList = ref<number[]>([])
   const papersList = ref<PaperMeta[]>([])
   const typesList = ref<SubjectQuestionTypeMeta[]>([])
   const isMetaLoaded = ref<boolean>(false)
 
-  // 滚动条位置与最后查看的题目 ID（用于平滑回到原位及视觉焦点定位）
+  // 滚动条位置与最后查看的题目 ID（支持数字或 crq-xxx 字符串）
   const scrollTop = ref<number>(getInitialScroll())
-  const lastViewedQuestionId = ref<number | null>(null)
+  const lastViewedQuestionId = ref<string | number | null>(null)
 
   // 标记是否已经初次加载过列表数据
   const isInitialized = ref<boolean>(false)
@@ -144,7 +155,7 @@ export const useQuestionsStore = defineStore('questions', () => {
     }
   }
 
-  function setLastViewedId(id: number | null) {
+  function setLastViewedId(id: string | number | null) {
     lastViewedQuestionId.value = id
   }
 
@@ -163,18 +174,37 @@ export const useQuestionsStore = defineStore('questions', () => {
   }
 
   function setMetaData(meta: {
-    subjects: Array<{ id: number; name: string; code: string; question_count: number }>
-    chapters?: Chapter[]
+    subjects: QuestionSubjectMeta[]
+    chapters?: Array<{ id: number | string; name: string; subject_id?: number | string; parent_id?: number | string | null; parent_name?: string | null; question_count?: number; is_readonly?: boolean }>
     years: number[]
     papers?: PaperMeta[]
     types: SubjectQuestionTypeMeta[]
   }) {
     subjectsList.value = meta.subjects
-    allChaptersList.value = meta.chapters || []
+    allChaptersList.value = (meta.chapters || []) as Chapter[]
     yearsList.value = meta.years
     papersList.value = meta.papers || []
     typesList.value = meta.types
     isMetaLoaded.value = true
+  }
+
+  function clearCache(options?: { keepFilters?: boolean }) {
+    questions.value = []
+    totalCount.value = 0
+    totalPages.value = 1
+    currentPage.value = 1
+    isMetaLoaded.value = false
+    isInitialized.value = false
+    scrollTop.value = 0
+    lastViewedQuestionId.value = null
+    if (!options?.keepFilters) {
+      filters.subject = ''
+      filters.chapter = ''
+      filters.paper_category = ''
+      filters.paper_sequence = ''
+      filters.type = ''
+    }
+    persistState()
   }
 
   function updateFilters(newFilters: Partial<QuestionFilters>) {
@@ -220,6 +250,7 @@ export const useQuestionsStore = defineStore('questions', () => {
     setLastViewedId,
     setQuestionsData,
     setMetaData,
+    clearCache,
     updateFilters,
     resetFilters,
     persistState,

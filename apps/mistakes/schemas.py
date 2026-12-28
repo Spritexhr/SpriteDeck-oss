@@ -15,7 +15,7 @@ from apps.common.schemas import (
     StrippedStr,
     coerce_strict_int,
 )
-from apps.questions.views import _serialize_question
+from apps.questions.views import _serialize_cartridge_question, _serialize_question
 from .models import MistakeRecord, MistakeSource
 
 ReasonType = Literal[
@@ -173,19 +173,128 @@ def get_start_of_week(now=None):
     )
 
 
+def _build_question_from_snapshot(m: MistakeRecord) -> Optional[dict[str, Any]]:
+    """当原题为空或来自卡带时，从保底快照或关联快照题构造与 _serialize_question 对齐的展示对象"""
+    snap = m.question_snapshot if isinstance(m.question_snapshot, dict) else {}
+    if snap:
+        trunc = snap.get("truncation_type") or "NONE"
+        ans = snap.get("answer") or ""
+        analysis = snap.get("analysis") or ""
+        ans_img = snap.get("answer_image") or None
+        fc = snap.get("from_cartridge") or {}
+        source_meta = snap.get("source_meta") or {
+            "kind": "cartridge",
+            "is_readonly": True,
+            "cartridge_id": fc.get("cartridge_id") or snap.get("cartridge_id"),
+            "cartridge_title": fc.get("cartridge_title") or snap.get("cartridge_title") or "",
+            "version": fc.get("version") or snap.get("version") or "",
+            "author_username": fc.get("author_username") or "",
+            "cover_icon": fc.get("cover_icon") or "🎴",
+            "cover_color": fc.get("cover_color") or "#2563eb",
+        }
+        return {
+            "id": snap.get("id") or (f"crq-{m.cartridge_question_id}" if m.cartridge_question_id else f"snap-{m.id}"),
+            "ref_id": snap.get("ref_id") or snap.get("id") or "",
+            "uid": snap.get("uid") or "",
+            "cartridge_question_id": snap.get("cartridge_question_id") or m.cartridge_question_id,
+            "is_readonly": True,
+            "source_meta": source_meta,
+            "subject": snap.get("subject"),
+            "chapter": snap.get("chapter"),
+            "year": snap.get("year"),
+            "paper": snap.get("paper"),
+            "page": snap.get("page"),
+            "question_number": snap.get("question_number"),
+            "question_type": snap.get("question_type") or "CALCULATION",
+            "question_type_display": snap.get("question_type_display") or snap.get("question_type") or "",
+            "score": snap.get("score"),
+            "difficulty": snap.get("difficulty") or 3,
+            "content": snap.get("content") or "",
+            "options": snap.get("options") or {},
+            "sub_questions": snap.get("sub_questions") or [],
+            "raw_image": snap.get("raw_image"),
+            "image": snap.get("image"),
+            "answer_image": ans_img,
+            "knowledge_points": snap.get("knowledge_points") or [],
+            "truncation_type": trunc,
+            "is_truncated": trunc != "NONE",
+            "is_truncated_at_bottom": trunc in ("BOTTOM", "BOTH"),
+            "is_truncated_at_top": trunc in ("TOP", "BOTH"),
+            "answer": ans,
+            "has_answer": bool((isinstance(ans, str) and ans.strip()) or ans_img or (isinstance(analysis, str) and analysis.strip())),
+            "analysis": analysis,
+            "trap_analysis": snap.get("trap_analysis") or "",
+            "source": snap.get("source") or "",
+            "source_file": snap.get("source_file") or "",
+            "full_content": snap.get("content") or "",
+            "full_options": snap.get("options") or {},
+        }
+    if m.cartridge_question_id and getattr(m, "cartridge_question", None):
+        return _serialize_cartridge_question(m.cartridge_question, simple=False)
+    return None
+
+
+def _extract_from_cartridge(m: MistakeRecord) -> Optional[dict[str, Any]]:
+    """提取错题关联的卡带来源摘要（支持拔卡后仅凭快照读取）"""
+    snap = m.question_snapshot if isinstance(m.question_snapshot, dict) else {}
+    if snap:
+        fc = snap.get("from_cartridge")
+        if isinstance(fc, dict) and fc:
+            return fc
+        if snap.get("cartridge_title"):
+            return {
+                "cartridge_id": snap.get("cartridge_id"),
+                "cartridge_title": snap.get("cartridge_title"),
+                "version": snap.get("version") or "",
+                "subject_tag": snap.get("subject_tag") or "",
+                "author_username": snap.get("author_username") or "",
+            }
+    if m.cartridge_question_id and getattr(m, "cartridge_question", None):
+        rel = m.cartridge_question.release
+        c = rel.cartridge
+        return {
+            "cartridge_id": c.id,
+            "cartridge_title": c.title,
+            "version": rel.version,
+            "subject_tag": c.subject_tag,
+            "subject_name": c.subject_name,
+            "author_username": c.owner.username if c.owner_id else "",
+            "cover_icon": c.cover_icon,
+            "cover_color": c.cover_color,
+        }
+    return None
+
+
 def serialize_mistake(m: MistakeRecord, *, start_of_week=None) -> dict[str, Any]:
-    """序列化错题记录 (周度复盘与掌握状态)"""
+    """序列化错题记录 (周度复盘、掌握状态与拔卡保底快照兼容)"""
     custom_img = m.custom_image.url if m.custom_image else None
     week_start = start_of_week or get_start_of_week()
     is_this_week = m.created_at >= week_start
+
+    is_snapshot_backed = bool(not m.question and (m.question_snapshot or m.cartridge_question_id))
+    if m.question:
+        question_data = _serialize_question(m.question, simple=False)
+    elif is_snapshot_backed:
+        question_data = _build_question_from_snapshot(m)
+    else:
+        question_data = None
+
+    from_cartridge = _extract_from_cartridge(m)
+
+    subject_data = None
+    if m.subject:
+        subject_data = {"id": m.subject.id, "name": m.subject.name}
+    elif m.question and m.question.subject:
+        subject_data = {"id": m.question.subject.id, "name": m.question.subject.name}
+    elif question_data and isinstance(question_data.get("subject"), dict):
+        subject_data = question_data["subject"]
+
     return {
         "id": m.id,
-        "question": _serialize_question(m.question, simple=False) if m.question else None,
-        "subject": {"id": m.subject.id, "name": m.subject.name} if m.subject else (
-            {"id": m.question.subject.id, "name": m.question.subject.name}
-            if m.question and m.question.subject
-            else None
-        ),
+        "question": question_data,
+        "from_cartridge": from_cartridge,
+        "is_snapshot_backed": is_snapshot_backed,
+        "subject": subject_data,
         "source": {
             "id": m.source.id,
             "name": m.source.name,

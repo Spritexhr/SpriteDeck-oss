@@ -2,12 +2,27 @@
 <html lang="zh-CN" class="h-full antialiased">
   <head>
     <meta charset="UTF-8" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        try {
+          var key = 'spritedeck_theme';
+          var stored = localStorage.getItem(key);
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          var scheme = stored === 'dark' || stored === 'light' ? stored : 'light dark';
+          if (meta) meta.content = scheme;
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = stored === 'dark' || (stored !== 'light' && prefersDark);
+          document.documentElement.classList.toggle('dark', isDark);
+        } catch (e) {}
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="轻灵题库 SpriteDeck — 面向理工科与备考学习的自托管智能题库、错题复盘、交互式思维导图与 MCP AI 协作工作台。" />
     <title>轻灵题库 SpriteDeck - 智能题库与错题复盘工作台</title>
   </head>
-  <body class="h-full bg-apple-gray-100 text-apple-gray-800 selection:bg-apple-blue/20 selection:text-apple-blue font-sans">
+  <body class="h-full bg-surface-canvas dark:bg-dark-surface-canvas text-ink-primary dark:text-dark-ink-primary selection:bg-accent/20 selection:text-ink-primary dark:selection:bg-accent-dark/30 dark:selection:text-dark-ink-primary font-sans">
     <div id="app" class="h-full flex flex-col"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -22,6 +22,7 @@ from django.conf.urls.static import static
 from django.views.generic import RedirectView
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 
+from apps.common.views_sso import admin_sso_login
 from exams import views_api
 
 admin.site.site_header = "轻灵题库 SpriteDeck"
@@ -31,6 +32,8 @@ admin.site.index_title = "轻灵题库 SpriteDeck 后台管理"
 urlpatterns = [
     # 根路径重定向到 admin 管理后台
     path('', RedirectView.as_view(url='/admin/', permanent=False), name='index_redirect'),
+    # 一次性 SSO 自动登录入口须置于 admin.site.urls 之前
+    path('admin/sso/', admin_sso_login, name='admin_sso_login'),
     path('admin/', admin.site.urls),
     
     # 现代化 RESTful JSON API (供 Vue 3 前端调用)

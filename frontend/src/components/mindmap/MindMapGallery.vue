@@ -1,82 +1,116 @@
 <template>
-  <!-- 导图库引导页：未选导图前不挂载画布 -->
-  <div class="flex-1 min-h-0 overflow-y-auto bg-[#F5F5F7]">
-    <div class="max-w-7xl mx-auto px-4 py-5 sm:px-6 sm:py-6 lg:px-8 space-y-5">
-      <!-- 筛选过滤栏 + 新建导图（移除与顶栏重复的 PageHeader） -->
-      <GlassCard padding="none" class="p-2 sm:p-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-        <div class="apple-segmented-container overflow-x-auto no-scrollbar select-none">
-          <button
-            v-for="chip in subjectChips"
-            :key="String(chip.id)"
-            type="button"
-            @click="emit('update:subjectFilter', chip.id)"
-            class="apple-segmented-btn shrink-0"
-            :class="subjectFilter === chip.id ? 'apple-segmented-btn-active' : ''"
+  <!-- 导图库引导页：未选导图前不挂载画布，采用 Claude Warm Paper 编辑部风格 -->
+  <div class="h-full overflow-y-auto bg-surface-canvas dark:bg-dark-surface-canvas">
+    <div class="max-w-6xl mx-auto px-4 pt-3 sm:pt-7 pb-12 sm:px-6 lg:px-10 space-y-5">
+      <!-- 页面衬线标题与唯一暖炭主按钮 -->
+      <PageHeader
+        title="思维导图"
+        subtitle="自动同步考纲全景，或创建专题导图串联核心公式与错题复盘"
+      >
+        <template #actions>
+          <AppButton
+            variant="primary"
+            size="md"
+            class="whitespace-nowrap"
+            @click="emit('create')"
           >
-            <span>{{ chip.name }}</span>
-            <span class="apple-segmented-badge">{{ chip.count }}</span>
-          </button>
-        </div>
-
-        <div class="flex items-center gap-2 w-full md:w-auto shrink-0">
-          <div class="relative flex-1 md:w-64">
-            <input
-              :value="galleryQuery"
-              @input="emit('update:galleryQuery', ($event.target as HTMLInputElement).value)"
-              type="text"
-              placeholder="搜索导图名称或说明..."
-              class="apple-input apple-input-search w-full"
-            />
-            <svg class="w-3.5 h-3.5 text-apple-gray-400 absolute left-3 top-2.5 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <button
-              v-if="galleryQuery"
-              type="button"
-              @click="emit('update:galleryQuery', '')"
-              class="absolute right-2.5 top-2 text-apple-gray-400 hover:text-apple-gray-600 p-0.5 spring-press"
-              title="清空"
-            >
-              <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
-                <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
-              </svg>
-            </button>
-          </div>
-          <AppButton variant="primary" size="sm" class="h-9 shrink-0 whitespace-nowrap" @click="emit('create')">
-            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
+            <Plus class="w-4 h-4" :stroke-width="1.75" aria-hidden="true" />
             <span>新建导图</span>
           </AppButton>
+        </template>
+      </PageHeader>
+
+      <!-- 单行筛选条：左侧学科分段切换 + 右侧轻量搜索框 -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="min-w-0 overflow-x-auto no-scrollbar">
+          <div class="apple-segmented-container" role="tablist" aria-label="学科筛选">
+            <button
+              v-for="chip in subjectChips"
+              :key="String(chip.id)"
+              type="button"
+              role="tab"
+              :aria-selected="subjectFilter === chip.id"
+              @click="emit('update:subjectFilter', chip.id)"
+              class="apple-segmented-btn"
+              :class="subjectFilter === chip.id ? 'apple-segmented-btn-active' : ''"
+            >
+              <span>{{ chip.name }}</span>
+              <span class="apple-segmented-badge">{{ chip.count }}</span>
+            </button>
+          </div>
         </div>
-      </GlassCard>
+
+        <div class="relative w-full lg:w-64 shrink-0">
+          <Search
+            class="w-4 h-4 text-ink-muted dark:text-dark-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            :stroke-width="1.5"
+            aria-hidden="true"
+          />
+          <input
+            :value="galleryQuery"
+            @input="emit('update:galleryQuery', ($event.target as HTMLInputElement).value)"
+            type="text"
+            placeholder="搜索导图名称或说明..."
+            class="apple-input apple-input-search w-full"
+          />
+          <button
+            v-if="galleryQuery"
+            type="button"
+            @click="emit('update:galleryQuery', '')"
+            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink-primary dark:text-dark-ink-muted dark:hover:text-dark-ink-primary p-0.5 rounded transition-colors"
+            title="清空搜索"
+            aria-label="清空搜索"
+          >
+            <X class="w-3.5 h-3.5" :stroke-width="1.75" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
 
       <!-- 加载骨架 -->
       <div v-if="listLoading" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div v-for="n in 4" :key="n" class="h-36 rounded-2xl glass-card animate-pulse"></div>
+        <div
+          v-for="n in 4"
+          :key="n"
+          class="h-40 rounded-xl bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle animate-pulse"
+        ></div>
       </div>
 
       <!-- 错误重试 -->
-      <EmptyState
+      <div
         v-else-if="listError"
-        icon="⚠️"
-        :title="listError"
-        description="网络或服务端响应异常，请重新加载导图列表"
-        compact
+        class="rounded-xl bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle py-12 px-6 text-center flex flex-col items-center justify-center gap-3"
       >
-        <template #action>
-          <AppButton variant="primary" size="sm" @click="emit('retry')">重新加载</AppButton>
-        </template>
-      </EmptyState>
+        <div class="w-10 h-10 rounded-lg bg-danger-bg dark:bg-dark-danger-bg text-danger-text dark:text-dark-danger-text flex items-center justify-center">
+          <AlertCircle class="w-5 h-5" :stroke-width="1.5" aria-hidden="true" />
+        </div>
+        <div class="space-y-1">
+          <h3 class="font-serif text-lg font-medium text-ink-primary dark:text-dark-ink-primary">
+            {{ listError }}
+          </h3>
+          <p class="text-sm text-ink-secondary dark:text-dark-ink-secondary">
+            网络或服务端响应异常，请重新加载导图列表
+          </p>
+        </div>
+        <AppButton variant="primary" size="sm" @click="emit('retry')">重新加载</AppButton>
+      </div>
 
       <!-- 空筛选结果 -->
-      <EmptyState
-        v-else-if="gallerySections.length === 0"
-        icon="🧠"
-        title="没有符合筛选的导图"
-        description="换一个学科分类，或新建一张专题导图"
+      <div
+        v-else-if="gallerySections.length === 0 && filteredCartridgeMaps.length === 0"
+        class="rounded-xl bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle py-16 px-6 text-center flex flex-col items-center justify-center gap-3"
       >
-        <template #action>
+        <div class="w-10 h-10 rounded-lg bg-surface-inset dark:bg-dark-surface-inset text-ink-secondary dark:text-dark-ink-secondary flex items-center justify-center">
+          <Network class="w-5 h-5" :stroke-width="1.5" aria-hidden="true" />
+        </div>
+        <div class="space-y-1">
+          <h3 class="font-serif text-lg font-medium text-ink-primary dark:text-dark-ink-primary">
+            没有符合筛选的导图
+          </h3>
+          <p class="text-sm text-ink-secondary dark:text-dark-ink-secondary">
+            换一个学科分类、前往卡带中心插卡，或新建一张专题导图
+          </p>
+        </div>
+        <div class="flex items-center justify-center gap-2 pt-1 flex-wrap">
           <AppButton
             v-if="galleryQuery || subjectFilter !== 'all'"
             variant="secondary"
@@ -88,135 +122,198 @@
           <AppButton variant="primary" size="sm" @click="emit('create')">
             新建导图
           </AppButton>
-        </template>
-      </EmptyState>
+        </div>
+      </div>
 
-      <!-- 学科分组导图画廊 -->
-      <div v-else class="space-y-8 pb-4">
-        <section
-          v-for="(section, sIdx) in gallerySections"
-          :key="section.key"
-          class="space-y-3.5"
-        >
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5">
-              <span
-                class="w-2.5 h-2.5 rounded-full shrink-0"
-                :style="{ backgroundColor: subjectDotColor(sIdx) }"
-              ></span>
-              <h2 class="text-base font-bold text-apple-gray-900 tracking-tight">{{ section.subjectName }}</h2>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-black/[0.045] text-apple-gray-600 font-mono font-semibold">
-                专题 {{ section.userMaps.length }}
+      <!-- 导图内容区 -->
+      <div v-else class="space-y-9">
+        <!-- 来自已插卡带 只读导图分区 -->
+        <section v-if="filteredCartridgeMaps.length > 0" class="space-y-4">
+          <div class="flex items-center justify-between gap-3 pb-2.5 border-b border-border-subtle dark:border-dark-border-subtle">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <Layers class="w-4 h-4 text-ink-secondary dark:text-dark-ink-secondary shrink-0" :stroke-width="1.5" aria-hidden="true" />
+              <h2 class="text-[15px] font-semibold text-ink-primary dark:text-dark-ink-primary tracking-tight">
+                来自已插卡带
+              </h2>
+              <span class="text-xs px-2 py-0.5 rounded-md bg-surface-inset dark:bg-dark-surface-inset text-ink-secondary dark:text-dark-ink-secondary border border-border-subtle dark:border-dark-border-subtle shrink-0">
+                只读 · 可复刻
               </span>
-              <button
-                v-if="!galleryQuery"
-                type="button"
-                @click="emit('create', section.subjectId)"
-                class="text-[11px] px-2.5 py-0.5 rounded-full bg-apple-blue/10 hover:bg-apple-blue/15 text-apple-blue font-semibold transition-colors spring-press"
-              >
-                + 新建专题
-              </button>
             </div>
+            <span class="text-xs text-ink-muted dark:text-dark-ink-muted font-mono tabular-nums shrink-0">
+              {{ filteredCartridgeMaps.length }} 张
+            </span>
           </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <!-- 左侧：考纲全景主卡（占 5 列） -->
-            <div class="lg:col-span-5 space-y-2">
-              <h3 class="text-[11px] font-semibold uppercase tracking-wider text-apple-gray-400 px-0.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <button
+              v-for="item in filteredCartridgeMaps"
+              :key="item.id"
+              type="button"
+              @click="emit('enter-map', item.id)"
+              class="group w-full text-left p-5 rounded-xl bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle hover:border-border-strong dark:hover:border-dark-border-strong transition-colors flex flex-col justify-between gap-3 cursor-pointer min-h-[144px]"
+            >
+              <div class="space-y-2">
+                <div class="flex items-start justify-between gap-2.5">
+                  <span class="text-sm font-semibold text-ink-primary dark:text-dark-ink-primary leading-snug line-clamp-2">
+                    {{ item.title }}
+                  </span>
+                  <span class="shrink-0 text-xs font-medium text-ink-secondary dark:text-dark-ink-secondary px-2 py-0.5 rounded-md bg-surface-inset dark:bg-dark-surface-inset border border-border-subtle dark:border-dark-border-subtle">
+                    只读
+                  </span>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap text-xs text-ink-secondary dark:text-dark-ink-secondary">
+                  <span class="inline-flex items-center gap-1">
+                    <Layers class="w-3.5 h-3.5 text-ink-muted dark:text-dark-ink-muted" :stroke-width="1.5" aria-hidden="true" />
+                    {{ item.source_meta?.cartridge_title || '卡带' }}
+                    <template v-if="item.source_meta?.version">
+                      <span class="font-mono">v{{ item.source_meta.version }}</span>
+                    </template>
+                  </span>
+                  <span v-if="item.subject_name" class="text-ink-muted dark:text-dark-ink-muted">· {{ item.subject_name }}</span>
+                </div>
+                <p v-if="item.description" class="text-xs text-ink-secondary dark:text-dark-ink-secondary line-clamp-2 leading-relaxed">
+                  {{ item.description }}
+                </p>
+              </div>
+
+              <div class="flex items-center justify-between pt-3 border-t border-border-subtle dark:border-dark-border-subtle text-xs">
+                <span class="text-ink-muted dark:text-dark-ink-muted font-mono tabular-nums">{{ item.updated_at || '—' }}</span>
+                <span class="inline-flex items-center gap-1 font-medium text-ink-secondary dark:text-dark-ink-secondary group-hover:text-ink-primary dark:group-hover:text-dark-ink-primary transition-colors">
+                  <span>查看</span>
+                  <ArrowRight class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" :stroke-width="1.5" aria-hidden="true" />
+                </span>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <!-- 个人学科分组导图画廊 -->
+        <section
+          v-for="section in gallerySections"
+          :key="section.key"
+          class="space-y-4"
+        >
+          <!-- 学科分组头部：沉静克制，无彩色圆点与重复亮色胶囊 -->
+          <div class="flex items-center justify-between gap-3 pb-2.5 border-b border-border-subtle dark:border-dark-border-subtle">
+            <div class="flex items-baseline gap-2.5 min-w-0">
+              <h2 class="text-[15px] font-semibold text-ink-primary dark:text-dark-ink-primary tracking-tight truncate">
+                {{ section.subjectName }}
+              </h2>
+              <span class="text-xs text-ink-muted dark:text-dark-ink-muted font-mono tabular-nums shrink-0">
+                {{ section.userMaps.length }} 个专题
+              </span>
+            </div>
+
+            <button
+              v-if="!galleryQuery"
+              type="button"
+              @click="emit('create', section.subjectId)"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary hover:bg-surface-inset dark:hover:bg-dark-surface-inset transition-colors shrink-0 spring-press"
+            >
+              <Plus class="w-3.5 h-3.5" :stroke-width="1.5" aria-hidden="true" />
+              <span>新建专题</span>
+            </button>
+          </div>
+
+          <!-- 两层全宽布局：上方紧凑「考纲全景」横条，下方全宽 3 列等高「我的专题」网格 -->
+          <div class="space-y-5">
+            <!-- 第一层：考纲全景（全宽横向紧凑条，避免被专题数量竖向拉长） -->
+            <div v-if="section.systemMap || !galleryQuery" class="space-y-2">
+              <h3 class="text-xs font-medium text-ink-muted dark:text-dark-ink-muted px-0.5">
                 考纲全景
               </h3>
               <button
                 v-if="section.systemMap"
                 type="button"
                 @click="emit('enter-map', section.systemMap.id)"
-                class="group w-full text-left p-5 rounded-2xl glass-card spring-hover border border-black/[0.06] hover:border-apple-blue/40 shadow-apple-sm transition-all space-y-3 cursor-pointer"
+                class="group w-full text-left px-5 py-4 rounded-xl bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle hover:border-border-strong dark:hover:border-dark-border-strong transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer"
               >
-                <div class="flex items-start justify-between gap-3">
-                  <div class="flex items-start gap-3 min-w-0">
-                    <span
-                      class="w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 shadow-apple-sm"
-                      :style="{ backgroundColor: subjectDotColor(sIdx) }"
-                    >
-                      <svg class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="2.5" fill="currentColor" />
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9.5V5.5m0 13v-4M9.5 12H5.5m13 0h-4M7.5 7.5l2.5 2.5m4 4l2.5 2.5m-2.5-6.5l2.5-2.5M7.5 16.5l2.5-2.5" />
-                      </svg>
-                    </span>
-                    <div class="min-w-0">
-                      <span class="text-sm font-bold text-apple-gray-900 leading-snug block group-hover:text-apple-blue transition-colors">
+                <div class="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+                  <span class="w-9 h-9 rounded-lg bg-surface-inset dark:bg-dark-surface-inset text-ink-secondary dark:text-dark-ink-secondary flex items-center justify-center shrink-0">
+                    <Network class="w-4 h-4" :stroke-width="1.5" aria-hidden="true" />
+                  </span>
+                  <div class="min-w-0 space-y-0.5">
+                    <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
+                      <span class="text-sm font-semibold text-ink-primary dark:text-dark-ink-primary leading-snug truncate">
                         {{ section.systemMap.title }}
                       </span>
-                      <span class="text-[11px] text-apple-gray-400 font-medium">
+                      <span class="text-xs text-ink-muted dark:text-dark-ink-muted shrink-0">
                         自动同步考纲章节与考点
                       </span>
                     </div>
+                    <p class="text-xs text-ink-secondary dark:text-dark-ink-secondary line-clamp-1 leading-relaxed">
+                      {{ section.systemMap.description || '系统按考纲自动生成的全景导图' }}
+                    </p>
                   </div>
+                </div>
+
+                <div class="flex items-center gap-3 shrink-0 self-end sm:self-center">
                   <span
-                    class="shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-bold font-mono"
+                    class="px-2 py-0.5 rounded-md text-xs font-mono font-medium tabular-nums"
                     :class="(section.systemMap.mistake_count ?? 0) > 0
-                      ? 'bg-rose-500/10 text-rose-600'
-                      : 'bg-black/[0.05] text-apple-gray-500'"
+                      ? 'bg-accent-subtle dark:bg-accent-dark-subtle text-accent dark:text-accent-dark'
+                      : 'text-ink-muted dark:text-dark-ink-muted'"
                   >
                     {{ section.systemMap.mistake_count ?? 0 }} 错题
                   </span>
-                </div>
-
-                <p class="text-xs text-apple-gray-500 line-clamp-2 leading-relaxed">
-                  {{ section.systemMap.description || '系统按考纲自动生成的全景导图' }}
-                </p>
-
-                <div class="pt-1 flex items-center justify-between text-xs border-t border-black/[0.04]">
-                  <span class="text-[11px] text-apple-gray-400 font-mono">
-                    支持多主题与 LaTeX 公式
-                  </span>
-                  <span class="inline-flex items-center gap-1 font-semibold text-apple-blue group-hover:translate-x-0.5 transition-transform">
+                  <span class="inline-flex items-center gap-1 text-xs font-medium text-ink-primary dark:text-dark-ink-primary group-hover:text-accent dark:group-hover:text-accent-dark transition-colors whitespace-nowrap">
                     <span>进入画布</span>
-                    <span>→</span>
+                    <ArrowRight class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" :stroke-width="1.5" aria-hidden="true" />
                   </span>
                 </div>
               </button>
-              <p v-else class="text-xs text-apple-gray-400 px-1 py-6">这一学科没有匹配的考纲全景。</p>
+              <div
+                v-else
+                class="w-full rounded-xl border border-border-subtle dark:border-dark-border-subtle bg-surface-card/50 dark:bg-dark-surface-card/50 px-5 py-3 text-xs text-ink-muted dark:text-dark-ink-muted"
+              >
+                这一学科暂无考纲全景导图
+              </div>
             </div>
 
-            <!-- 右侧：自定义专题列表（占 7 列，多专题自动双列网格） -->
-            <div class="lg:col-span-7 space-y-2">
-              <h3 class="text-[11px] font-semibold uppercase tracking-wider text-apple-gray-400 px-0.5">
-                我的专题
-              </h3>
+            <!-- 第二层：我的专题（全宽 3 列等高网格，与上方已插卡带网格对齐） -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between px-0.5">
+                <h3 class="text-xs font-medium text-ink-muted dark:text-dark-ink-muted">
+                  我的专题
+                </h3>
+                <span v-if="section.userMaps.length > 0" class="text-xs font-mono tabular-nums text-ink-muted dark:text-dark-ink-muted">
+                  {{ section.userMaps.length }} 张
+                </span>
+              </div>
+
               <div
                 v-if="section.userMaps.length > 0"
-                class="grid grid-cols-1 sm:grid-cols-2 gap-3"
+                class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
               >
                 <button
                   v-for="item in section.userMaps"
                   :key="item.id"
                   type="button"
                   @click="emit('enter-map', item.id)"
-                  class="group w-full text-left p-4 rounded-2xl glass-card spring-hover border border-black/[0.06] hover:border-apple-blue/40 shadow-apple-sm transition-all flex flex-col justify-between gap-2.5 cursor-pointer min-h-[120px]"
+                  class="group w-full h-full text-left p-5 rounded-xl bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle hover:border-border-strong dark:hover:border-dark-border-strong transition-colors flex flex-col justify-between gap-3 cursor-pointer min-h-[144px]"
                 >
                   <div class="space-y-1.5">
                     <div class="flex items-start justify-between gap-2">
-                      <span class="text-sm font-bold text-apple-gray-900 leading-snug line-clamp-2 group-hover:text-apple-blue transition-colors">
+                      <span class="text-sm font-semibold text-ink-primary dark:text-dark-ink-primary leading-snug line-clamp-2">
                         {{ item.title }}
                       </span>
                       <span
                         v-if="item.is_default"
-                        class="shrink-0 text-[10px] font-bold text-amber-700 px-2 py-0.5 rounded-md bg-amber-500/12"
+                        class="shrink-0 text-xs font-medium px-2 py-0.5 rounded-md bg-status-draft-bg dark:bg-dark-status-draft-bg text-status-draft-text dark:text-dark-status-draft-text border border-status-draft-border dark:border-dark-status-draft-border"
                       >
                         默认
                       </span>
                     </div>
-                    <p v-if="item.description" class="text-xs text-apple-gray-500 line-clamp-2 leading-relaxed">
+                    <p v-if="item.description" class="text-xs text-ink-secondary dark:text-dark-ink-secondary line-clamp-2 leading-relaxed">
                       {{ item.description }}
                     </p>
                   </div>
 
-                  <div class="flex items-center justify-between pt-1.5 border-t border-black/[0.04] text-[11px]">
-                    <span class="text-apple-gray-400 font-mono">{{ item.updated_at || '—' }}</span>
-                    <span class="font-semibold text-apple-gray-500 group-hover:text-apple-blue transition-colors">
-                      打开 →
+                  <div class="flex items-center justify-between pt-3 border-t border-border-subtle dark:border-dark-border-subtle text-xs">
+                    <span class="text-ink-muted dark:text-dark-ink-muted font-mono tabular-nums">{{ item.updated_at || '—' }}</span>
+                    <span class="inline-flex items-center gap-1 font-medium text-ink-secondary dark:text-dark-ink-secondary group-hover:text-ink-primary dark:group-hover:text-dark-ink-primary transition-colors">
+                      <span>打开</span>
+                      <ArrowRight class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" :stroke-width="1.5" aria-hidden="true" />
                     </span>
                   </div>
                 </button>
@@ -226,19 +323,27 @@
                 v-if="section.userMaps.length === 0 && !galleryQuery"
                 type="button"
                 @click="emit('create', section.subjectId)"
-                class="w-full text-left p-5 rounded-2xl border border-dashed border-black/[0.12] hover:border-apple-blue/45 hover:bg-apple-blue/[0.03] text-xs text-apple-gray-500 hover:text-apple-blue spring-press transition-all flex items-center justify-between gap-3"
+                class="group w-full text-left px-5 py-4 rounded-xl border border-dashed border-border-strong dark:border-dark-border-strong bg-transparent hover:bg-surface-inset/60 dark:hover:bg-dark-surface-inset/45 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
-                <div class="space-y-0.5">
-                  <div class="font-semibold text-apple-gray-700">这一学科还没有专题导图</div>
-                  <div class="text-[11px] text-apple-gray-400">可从空白或指定考纲章节一键生成，自由添加公式节点与错题关联</div>
+                <div class="space-y-0.5 min-w-0">
+                  <div class="text-sm font-medium text-ink-primary dark:text-dark-ink-primary">
+                    这一学科还没有专题导图
+                  </div>
+                  <div class="text-xs text-ink-muted dark:text-dark-ink-muted leading-relaxed">
+                    从空白或指定考纲章节一键生成，自由添加公式节点与错题关联
+                  </div>
                 </div>
-                <span class="shrink-0 px-2.5 py-1 rounded-xl bg-apple-blue/10 text-apple-blue font-semibold">
-                  + 新建
+                <span class="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-ink-secondary dark:text-dark-ink-secondary bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle group-hover:border-border-strong dark:group-hover:border-dark-border-strong group-hover:text-ink-primary dark:group-hover:text-dark-ink-primary transition-colors self-start sm:self-center">
+                  <Plus class="w-3.5 h-3.5" :stroke-width="1.5" aria-hidden="true" />
+                  <span>新建</span>
                 </span>
               </button>
-              <p v-else-if="section.userMaps.length === 0" class="text-xs text-apple-gray-400 px-1 py-6">
-                没有匹配的专题导图。
-              </p>
+              <div
+                v-else-if="section.userMaps.length === 0"
+                class="w-full rounded-xl border border-border-subtle dark:border-dark-border-subtle bg-surface-card/50 dark:bg-dark-surface-card/50 px-5 py-4 text-xs text-ink-muted dark:text-dark-ink-muted"
+              >
+                没有匹配的专题导图
+              </div>
             </div>
           </div>
         </section>
@@ -248,26 +353,24 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { AlertCircle, ArrowRight, Layers, Network, Plus, Search, X } from 'lucide-vue-next'
 import type { MindMapListItem } from '@/types'
 import type { GallerySection } from '@/utils/mindmapFormat'
-import GlassCard from '@/components/common/GlassCard.vue'
-import EmptyState from '@/components/common/EmptyState.vue'
+import PageHeader from '@/components/common/PageHeader.vue'
 import AppButton from '@/components/common/AppButton.vue'
 
-const SUBJECT_PALETTE = ['#0071E3', '#0D9488', '#D97706', '#E11D48', '#059669', '#0284C7']
-
-function subjectDotColor(index: number): string {
-  return SUBJECT_PALETTE[index % SUBJECT_PALETTE.length]
-}
-
-defineProps<{
+const props = withDefaults(defineProps<{
   subjectChips: Array<{ id: number | 'all' | 'none'; name: string; count: number }>
   subjectFilter: number | 'all' | 'none'
   galleryQuery: string
   listLoading: boolean
   listError: string
   gallerySections: GallerySection<MindMapListItem>[]
-}>()
+  cartridgeMaps?: Array<MindMapListItem & { source_meta?: any; read_only?: boolean }>
+}>(), {
+  cartridgeMaps: () => [],
+})
 
 const emit = defineEmits<{
   'update:subjectFilter': [value: number | 'all' | 'none']
@@ -277,4 +380,16 @@ const emit = defineEmits<{
   retry: []
   'clear-filter': []
 }>()
+
+const filteredCartridgeMaps = computed(() => {
+  const q = props.galleryQuery.trim().toLowerCase()
+  return (props.cartridgeMaps || []).filter(item => {
+    if (!q) return true
+    return (
+      (item.title || '').toLowerCase().includes(q) ||
+      (item.description || '').toLowerCase().includes(q) ||
+      (item.source_meta?.cartridge_title || '').toLowerCase().includes(q)
+    )
+  })
+})
 </script>

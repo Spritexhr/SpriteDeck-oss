@@ -1,14 +1,11 @@
 <template>
-  <div 
-    class="glass-card rounded-2xl relative overflow-hidden transition-all"
+  <div
+    class="bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle rounded-xl relative overflow-hidden transition-colors"
     :class="[
-      hoverable ? 'spring-hover spring-press cursor-pointer hover:border-black/10' : 'border border-black/[0.05]',
+      hoverable ? 'cursor-pointer hover:border-border-strong dark:hover:border-dark-border-strong' : '',
       paddings[padding || 'md']
     ]"
   >
-    <!-- 苹果标志性顶边微光高光线 (Light-catching edge) -->
-    <div class="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/90 to-transparent pointer-events-none"></div>
-    
     <slot />
   </div>
 </template>
@@ -19,7 +16,7 @@ withDefaults(defineProps<{
   padding?: 'none' | 'sm' | 'md' | 'lg' | 'xl'
 }>(), {
   hoverable: false,
-  padding: 'md'
+  padding: 'md',
 })
 
 const paddings = {

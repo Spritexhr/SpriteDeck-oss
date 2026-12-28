@@ -8,7 +8,6 @@ from django.utils.safestring import mark_safe
 from django.db import models
 
 from apps.common.admin_utils import (
-    PublicCurriculumAdminMixin,
     TenantIsolationAdminMixin,
     safe_math_preview_html,
 )
@@ -41,10 +40,10 @@ class TruncationTypeListFilter(admin.SimpleListFilter):
 
 @admin.register(ExamQuestion)
 class ExamQuestionAdmin(TenantIsolationAdminMixin, admin.ModelAdmin):
-    user_field_name = "created_by"
-    allow_public_null = True
+    user_field_name = "owner"
+    allow_public_null = False
 
-    list_select_related = ["subject", "chapter", "chapter__parent", "created_by", "paper", "paper__category"]
+    list_select_related = ["owner", "subject", "chapter", "chapter__parent", "created_by", "paper", "paper__category"]
 
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related("subject__question_types")
@@ -421,20 +420,24 @@ class ExamQuestionAdmin(TenantIsolationAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(ExamPaperCategory)
-class ExamPaperCategoryAdmin(PublicCurriculumAdminMixin, admin.ModelAdmin):
+class ExamPaperCategoryAdmin(TenantIsolationAdminMixin, admin.ModelAdmin):
     """科目下的试卷类别。练习册名挂在这里。"""
+    user_field_name = "owner"
+    list_select_related = ["owner", "subject"]
 
-    list_display = ["id", "subject", "name", "updated_at"]
-    list_filter = ["subject"]
+    list_display = ["id", "subject", "name", "is_hidden_in_workspace", "updated_at"]
+    list_filter = ["subject", "is_hidden_in_workspace"]
     search_fields = ["name", "subject__name"]
-    autocomplete_fields = ["subject"]
+    autocomplete_fields = ["subject", "owner"]
 
 
 @admin.register(ExamPaper)
-class ExamPaperAdmin(PublicCurriculumAdminMixin, admin.ModelAdmin):
+class ExamPaperAdmin(TenantIsolationAdminMixin, admin.ModelAdmin):
     """一张卷。政治真题的卷次是年份，肖8的卷次是套次。"""
+    user_field_name = "owner"
+    list_select_related = ["owner", "category", "category__subject"]
 
     list_display = ["id", "category", "sequence", "updated_at"]
     list_filter = ["category__subject", "category"]
     search_fields = ["sequence", "category__name", "category__subject__name"]
-    autocomplete_fields = ["category"]
+    autocomplete_fields = ["category", "owner"]

@@ -1,6 +1,12 @@
 <template>
-  <div class="max-w-7xl mx-auto space-y-5">
-    <!-- 极简单行工具栏与筛选浮层 -->
+  <div class="max-w-6xl mx-auto space-y-5">
+    <!-- 左对齐衬线页头 -->
+    <PageHeader
+      title="错题本"
+      subtitle="按状态与错因收拢薄弱题，支持列表内选择题即时自测"
+    />
+
+    <!-- 顶部 4 态分段切换与筛选浮层 -->
     <MistakeFilterBar
       :active-tab="activeTab"
       :tabs="TABS"
@@ -18,25 +24,50 @@
       @reset="resetFilters"
     />
 
-    <!-- 错题卡片流 -->
-    <div v-if="loading" class="space-y-4">
-      <div v-for="i in 4" :key="i" class="h-44 rounded-2xl glass-card animate-pulse"></div>
+    <!-- 加载骨架（独立暖纸卡片流） -->
+    <div v-if="loading" class="space-y-3.5">
+      <div
+        v-for="i in 4"
+        :key="i"
+        class="bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle rounded-xl p-5 sm:p-6 space-y-3 animate-pulse"
+      >
+        <div class="h-4 w-48 rounded bg-surface-inset dark:bg-dark-surface-inset"></div>
+        <div class="h-4 w-full max-w-2xl rounded bg-surface-inset dark:bg-dark-surface-inset"></div>
+        <div class="h-4 w-2/3 rounded bg-surface-inset dark:bg-dark-surface-inset"></div>
+      </div>
     </div>
 
-    <EmptyState
+    <!-- 空态 -->
+    <div
       v-else-if="mistakes.length === 0"
-      icon="✓"
-      title="暂无符合条件的错题"
-      description="当前分类下所有卡点均已攻克或暂无录入记录"
+      class="bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle rounded-xl px-6 py-12 text-center space-y-4"
     >
-      <template v-if="hasActiveFilters" #action>
-        <AppButton variant="secondary" size="sm" @click="resetFilters">
+      <div class="w-10 h-10 mx-auto rounded-lg bg-surface-inset dark:bg-dark-surface-inset flex items-center justify-center text-status-mounted-text dark:text-dark-status-mounted-text">
+        <CheckCircle2 class="w-5 h-5" :stroke-width="1.5" aria-hidden="true" />
+      </div>
+      <div class="space-y-1">
+        <h2 class="font-serif text-lg font-medium text-ink-primary dark:text-dark-ink-primary">暂无符合条件的错题</h2>
+        <p class="text-xs text-ink-secondary dark:text-dark-ink-secondary">
+          当前分类下暂无待处理记录，或可调整筛选条件查看其他错题。
+        </p>
+      </div>
+      <div v-if="hasActiveFilters">
+        <button
+          type="button"
+          class="h-8 px-3 rounded-lg border border-border-strong dark:border-dark-border-strong bg-surface-card dark:bg-dark-surface-card hover:bg-surface-inset dark:hover:bg-dark-surface-inset text-xs font-medium text-ink-primary dark:text-dark-ink-primary transition-colors"
+          @click="resetFilters"
+        >
           清空筛选条件
-        </AppButton>
-      </template>
-    </EmptyState>
+        </button>
+      </div>
+    </div>
 
-    <div v-else class="space-y-4">
+    <!-- Claude 暖纸独立卡片流（去掉外框大白盒与密集分割线） -->
+    <section
+      v-else
+      aria-label="错题列表"
+      class="space-y-3.5"
+    >
       <MistakeListCard
         v-for="item in mistakes"
         :key="item.id"
@@ -50,9 +81,8 @@
         @preview-image="openPreviewImage"
         @toggle-answer="toggleAnswerPreview"
       />
-    </div>
+    </section>
 
-    <!-- 分页导航 -->
     <PaginationBar
       :page="currentPage"
       :total-pages="totalPages"
@@ -60,7 +90,6 @@
       @change="changePage"
     />
 
-    <!-- 全站统一大图灯箱 -->
     <ImageLightbox :lightbox="lightbox" />
   </div>
 </template>
@@ -68,6 +97,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
+import { CheckCircle2 } from 'lucide-vue-next'
 import { api } from '@/api/client'
 import type { MistakeRecord } from '@/types'
 import {
@@ -78,8 +108,7 @@ import { useMistakesStore, type MistakeFilters, type MistakeTab } from '@/stores
 import { useFeedback } from '@/composables/useFeedback'
 import { useImageLightbox } from '@/composables/useImageLightbox'
 import { useScrollRestore } from '@/composables/useScrollRestore'
-import EmptyState from '@/components/common/EmptyState.vue'
-import AppButton from '@/components/common/AppButton.vue'
+import PageHeader from '@/components/common/PageHeader.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import ImageLightbox from '@/components/common/ImageLightbox.vue'
 import MistakeFilterBar from '@/components/mistakes/MistakeFilterBar.vue'
@@ -132,7 +161,6 @@ const weeksList = computed(() => {
   ]
 })
 
-// 预计算当前页每道错题的答案预览数据
 const answerPreviewMap = computed(() => {
   const map = new Map<number, MistakeAnswerPreviewData>()
   for (const item of mistakes.value) {
@@ -155,7 +183,7 @@ function clearExpandedAnswers() {
   }
 }
 
-function openPreviewImage(url?: string | null, title = '📸 错题拍照原图预览') {
+function openPreviewImage(url?: string | null, title = '错题拍照原图预览') {
   if (url) lightbox.open(url, title)
 }
 
@@ -177,7 +205,7 @@ function syncUrlQuery() {
   const currentQuery = route.query
   const isSame =
     Object.keys(query).length === Object.keys(currentQuery).length &&
-    Object.keys(query).every((key) => String(query[key]) === String(currentQuery[key]))
+    Object.keys(query).every(key => String(query[key]) === String(currentQuery[key]))
 
   if (!isSame) {
     isSyncingUrl = true
@@ -196,30 +224,12 @@ function loadFiltersFromRouteQuery(): boolean {
     store.setActiveTab(q.tab as MistakeTab, false)
     matched = true
   }
-  if (q.search !== undefined) {
-    filters.search = String(q.search)
-    matched = true
-  }
-  if (q.week !== undefined && q.week !== '') {
-    filters.week = String(q.week)
-    matched = true
-  }
-  if (q.source_category !== undefined) {
-    filters.source_category = String(q.source_category)
-    matched = true
-  }
-  if (q.subject !== undefined) {
-    filters.subject = String(q.subject)
-    matched = true
-  }
-  if (q.reason !== undefined) {
-    filters.reason = String(q.reason)
-    matched = true
-  }
-  if (q.mastery !== undefined && q.mastery !== '') {
-    filters.mastery = String(q.mastery)
-    matched = true
-  }
+  if (q.search !== undefined) { filters.search = String(q.search); matched = true }
+  if (q.week !== undefined && q.week !== '') { filters.week = String(q.week); matched = true }
+  if (q.source_category !== undefined) { filters.source_category = String(q.source_category); matched = true }
+  if (q.subject !== undefined) { filters.subject = String(q.subject); matched = true }
+  if (q.reason !== undefined) { filters.reason = String(q.reason); matched = true }
+  if (q.mastery !== undefined && q.mastery !== '') { filters.mastery = String(q.mastery); matched = true }
   if (q.page !== undefined) {
     const p = parseInt(String(q.page), 10)
     if (!isNaN(p) && p > 0) {
@@ -370,7 +380,7 @@ function handleLegacyQueryParams(): boolean {
 
 watch(
   () => route.query,
-  (q) => {
+  q => {
     if (isSyncingUrl || route.name !== 'mistakes') return
     if (q.mistake_id) {
       router.replace(`/mistakes/${q.mistake_id}`).catch(() => {})

@@ -14,8 +14,15 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from django.db import models, transaction
 
+from apps.cartridges.models import (
+    Cartridge,
+    CartridgeRecipeItem,
+    CartridgeRelease,
+    UserCartridgeInstall,
+)
+from apps.cartridges.services.publish_service import publish_cartridge_release
 from apps.common.services.single_user_service import get_owner_user
 from apps.curriculum.models import (
     Chapter,
@@ -26,6 +33,7 @@ from apps.curriculum.models import (
 )
 from apps.mistakes.models import MistakeRecord, MistakeSource
 from apps.questions.models import ExamPaper, ExamPaperCategory, ExamQuestion
+from apps.sparks.models import SubjectSpark
 
 DEMO_SUBJECT_CODE = "demo-eng-math"
 DEMO_SUBJECT_NAME = "工程数学基础（示例）"
@@ -34,6 +42,8 @@ DEMO_PAPER_SEQUENCE = "示例卷一"
 DEMO_MISTAKE_SOURCE_CODE = "demo-mistakes"
 DEMO_MISTAKE_SOURCE_NAME = "原创示例错题本"
 DEMO_MINDMAP_TITLE = "工程数学基础（示例）：核心公式与错题联动导图"
+DEMO_SPARK_TITLE = "工程数学基础（示例）：泰勒展开与传热建模避坑手记"
+DEMO_CARTRIDGE_TITLE = "工程数学基础（示例）· 原创示范卡带"
 DEMO_QUESTION_SOURCE = "轻灵题库 SpriteDeck 原创示例题"
 
 
@@ -60,9 +70,25 @@ def _resolve_target_owner(username: str):
 
 
 def _reset_demo_data() -> None:
-    """按外键安全顺序清理示例数据，不影响用户的其他真实科目或错题本。"""
+    """按外键安全顺序清理示例数据，不影响用户的其他真实科目、笔记、卡带或错题本。"""
     demo_subject = Subject.objects.filter(code=DEMO_SUBJECT_CODE).first()
     demo_sources = MistakeSource.objects.filter(code=DEMO_MISTAKE_SOURCE_CODE)
+
+    # 先清理示例卡带及其槽位/版本/配方
+    demo_cartridges = Cartridge.objects.filter(
+        models.Q(title=DEMO_CARTRIDGE_TITLE) | models.Q(subject_tag=DEMO_SUBJECT_CODE)
+    )
+    if demo_cartridges.exists():
+        UserCartridgeInstall.objects.filter(cartridge__in=demo_cartridges).delete()
+        demo_cartridges.update(latest_release=None)
+        CartridgeRelease.objects.filter(cartridge__in=demo_cartridges).delete()
+        CartridgeRecipeItem.objects.filter(cartridge__in=demo_cartridges).delete()
+        demo_cartridges.delete()
+
+    # 清理示例学科笔记
+    SubjectSpark.objects.filter(title=DEMO_SPARK_TITLE).delete()
+    if demo_subject is not None:
+        SubjectSpark.objects.filter(subject=demo_subject).delete()
 
     # 先删 MistakeRecord（因 MistakeRecord.source 为 PROTECT 且 MistakeSource.delete() 有硬保护）
     MistakeRecord.objects.filter(source__in=demo_sources).delete()
@@ -237,7 +263,7 @@ def _build_demo_mindmap_tree(kps: dict[str, KnowledgePoint], m1: MistakeRecord, 
 
 
 class Command(BaseCommand):
-    help = "幂等生成脱敏原创示例数据（1 个科目、3 章 5 考点、5 道自编题、1 条思维导图、2 条错题）"
+    help = "幂等生成脱敏原创示例数据（1 个科目、3 章 5 考点、5 道自编题、2 条错题、1 条导图、1 篇绑定笔记与 1 张 v1.0.0 示范卡带）"
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -261,18 +287,32 @@ class Command(BaseCommand):
                 _reset_demo_data()
                 self.stdout.write("ℹ️ 已清理旧的原创示例数据，开始重新生成...")
 
-            # 1. 创建 1 个原创示例科目
-            subject, _ = Subject.objects.update_or_create(
-                code=DEMO_SUBJECT_CODE,
-                defaults={
-                    "name": DEMO_SUBJECT_NAME,
-                    "description": (
-                        "轻灵题库 SpriteDeck 完全原创、脱敏的数学与工科示例科目，"
-                        "用于快速体验题库检索、公式渲染、错题复盘与思维导图联动。"
-                    ),
-                    "order": 900,
-                },
-            )
+            # 1. 创建 1 个原创示例科目（归属当前 owner）
+            subject = Subject.objects.filter(owner=owner, code=DEMO_SUBJECT_CODE).first()
+            if subject is None:
+                subject = Subject.objects.filter(owner__isnull=True, code=DEMO_SUBJECT_CODE).first()
+            if subject is None:
+                subject, _ = Subject.objects.update_or_create(
+                    owner=owner,
+                    name=DEMO_SUBJECT_NAME,
+                    defaults={
+                        "code": DEMO_SUBJECT_CODE,
+                        "description": (
+                            "轻灵题库 SpriteDeck 完全原创、脱敏的数学与工科示例科目，"
+                            "用于快速体验题库检索、公式渲染、错题复盘与思维导图联动。"
+                        ),
+                        "order": 900,
+                    },
+                )
+            else:
+                subject.owner = owner
+                subject.name = DEMO_SUBJECT_NAME
+                subject.description = (
+                    "轻灵题库 SpriteDeck 完全原创、脱敏的数学与工科示例科目，"
+                    "用于快速体验题库检索、公式渲染、错题复盘与思维导图联动。"
+                )
+                subject.order = 900
+                subject.save()
 
             # 2. 初始化学科题型配置
             question_types_spec = [
@@ -371,14 +411,16 @@ class Command(BaseCommand):
                 )
                 kps[key] = kp
 
-            # 5. 创建 1 个试卷类别与 1 张示例卷
+            # 5. 创建 1 个试卷类别与 1 张示例卷（显式归属 owner）
             category, _ = ExamPaperCategory.objects.update_or_create(
                 subject=subject,
                 name=DEMO_PAPER_CATEGORY_NAME,
+                defaults={"owner": owner},
             )
             paper, _ = ExamPaper.objects.update_or_create(
                 category=category,
                 sequence=DEMO_PAPER_SEQUENCE,
+                defaults={"owner": owner},
             )
 
             # 6. 创建 5 道完全原创的数学/工科示例题
@@ -545,6 +587,7 @@ class Command(BaseCommand):
                     paper=paper,
                     question_number=spec["number"],
                     defaults={
+                        "owner": owner,
                         "created_by": owner,
                         "year": None,
                         "source": DEMO_QUESTION_SOURCE,
@@ -654,6 +697,77 @@ class Command(BaseCommand):
                 },
             )
 
+            # 9. 创建 1 篇多维绑定的原创示例学科笔记（考点 + 错题 + 题目双向联动）
+            spark_content = (
+                "## 一、复合泰勒展开检查清单\n\n"
+                r"展开复合指数函数 $\mathrm{e}^{kx}$ 时，切勿直接把一次项系数抄入二次项，建议采用整体替换法："
+                "\n\n"
+                r"$$\mathrm{e}^{u} = 1 + u + \frac{u^2}{2!} + o(u^2) \xrightarrow{u=2x} 1 + 2x + 2x^2 + o(x^2)$$"
+                "\n\n"
+                "- **自检步骤**：把内层括号整体平方后再除以 $2!$；\n"
+                "- **易错对照**：对比系数时留意符号与阶乘分母。\n\n"
+                "## 二、稳态导热与冷却微分方程边界核验\n\n"
+                r"完成传热或常微分方程建模计算后，务必执行两项快速检验："
+                "\n\n"
+                r"1. **量纲校验**：热通量 $q = \lambda \frac{t_1 - t_2}{\delta}$ 的单位为 $\mathrm{W/m^2}$，厚度 $\delta$ 需换算为米；"
+                "\n"
+                r"2. **极限边界校验**：将 $\tau = 0$ 与 $\tau \to +\infty$ 代入 $T(\tau) = T_{\infty} + (T_0 - T_{\infty})\mathrm{e}^{-k\tau}$，"
+                r"确认满足 $T(0) = T_0$ 且 $T(+\infty) = T_{\infty}$。"
+            )
+            demo_spark, _ = SubjectSpark.objects.update_or_create(
+                user=owner,
+                subject=subject,
+                title=DEMO_SPARK_TITLE,
+                defaults={
+                    "chapter": ch1,
+                    "note_type": "ARTICLE",
+                    "spark_type": "EUREKA",
+                    "content": spark_content,
+                    "spark_rating": 4,
+                    "status": "CRYSTALLIZED",
+                },
+            )
+            demo_spark.knowledge_points.set([kps["taylor"], kps["heat"]])
+            demo_spark.related_mistakes.set([m1, m2])
+            demo_spark.related_questions.set([created_questions["1"], created_questions["5"]])
+
+            # 10. 创建 1 张原创示例卡带并幂等发布 v1.0.0 快照（方便体验热插拔与 .spritedeck 导出）
+            demo_cartridge, _ = Cartridge.objects.update_or_create(
+                owner=owner,
+                title=DEMO_CARTRIDGE_TITLE,
+                defaults={
+                    "summary": "轻灵题库 SpriteDeck 原创脱敏示范卡带，收录示例试卷、绑定笔记与公式导图，可一键导出为 .spritedeck 离线包。",
+                    "subject_tag": DEMO_SUBJECT_CODE,
+                    "subject_name": DEMO_SUBJECT_NAME,
+                    "cover_icon": "📚",
+                    "cover_color": "#2563eb",
+                    "visibility": "PRIVATE",
+                    "allow_fork": True,
+                    "is_archived": False,
+                },
+            )
+            recipe_specs = [
+                ("PAPER_CATEGORY", category.id, 0),
+                ("NOTE", demo_spark.id, 1),
+                ("MINDMAP", mindmap.id, 2),
+            ]
+            for item_type, obj_id, sort_order in recipe_specs:
+                CartridgeRecipeItem.objects.update_or_create(
+                    cartridge=demo_cartridge,
+                    item_type=item_type,
+                    object_id=obj_id,
+                    defaults={"sort_order": sort_order},
+                )
+            if demo_cartridge.latest_release_id is None:
+                demo_release = publish_cartridge_release(
+                    demo_cartridge,
+                    version="1.0.0",
+                    changelog="轻灵题库 SpriteDeck 原创示例卡带初始版本",
+                    actor=owner,
+                )
+            else:
+                demo_release = demo_cartridge.latest_release
+
         self.stdout.write(
             self.style.SUCCESS(
                 f"✅ 原创示例数据已就绪（归属账号: {owner.username}）：\n"
@@ -661,6 +775,8 @@ class Command(BaseCommand):
                 f"   - 章节: {Chapter.objects.filter(subject=subject).count()} 个 / 考点: {KnowledgePoint.objects.filter(chapter__subject=subject).count()} 个\n"
                 f"   - 示例题: {ExamQuestion.objects.filter(subject=subject).count()} 道（{category.name} / {paper.sequence}）\n"
                 f"   - 错题本: {demo_source.name}（示例错题 {MistakeRecord.objects.filter(source=demo_source).count()} 条）\n"
-                f"   - 思维导图: {mindmap.title} (ID={mindmap.id})"
+                f"   - 思维导图: {mindmap.title} (ID={mindmap.id})\n"
+                f"   - 学科笔记: {demo_spark.title} (ID={demo_spark.id})\n"
+                f"   - 示例卡带: {demo_cartridge.title} (ID={demo_cartridge.id}, v{demo_release.version})"
             )
         )

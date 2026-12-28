@@ -116,15 +116,29 @@ def register_query_tools(server: MCPServer) -> None:
 
                 qs = model.objects.all()
 
-                # 租户行级数据隔离：非超管用户只允许查看属于自己的私有数据（或公共系统模板）
+                # 租户行级数据隔离：非超管用户只允许查看属于自己的私有数据（或公开卡带 / 公共系统模板）
                 if not user.is_superuser:
                     opts = model._meta
                     field_names = [f.name for f in opts.fields]
-                    if "user" in field_names:
+                    if model.__name__ == "Cartridge":
+                        qs = qs.filter(Q(owner=user) | Q(visibility="PUBLIC"))
+                    elif model.__name__ == "CartridgeShareCode":
+                        qs = qs.filter(cartridge__owner=user)
+                    elif model.__name__ == "CartridgeRelease":
+                        qs = qs.filter(Q(cartridge__owner=user) | Q(cartridge__visibility="PUBLIC"))
+                    elif model.__name__ == "UserCartridgeInstall":
+                        qs = qs.filter(user=user)
+                    elif "owner" in field_names:
+                        qs = qs.filter(owner=user)
+                    elif "user" in field_names:
                         if model.__name__ in ("MindMap", "MistakeSource"):
                             qs = qs.filter(Q(user=user) | Q(user__isnull=True))
                         else:
                             qs = qs.filter(user=user)
+                    elif "subject" in field_names:
+                        qs = qs.filter(subject__owner=user)
+                    elif "chapter" in field_names:
+                        qs = qs.filter(chapter__subject__owner=user)
 
                 # 全文检索增强（类似 django-mcp-server $text 搜索）
                 if search and isinstance(search, str) and search.strip():
@@ -152,6 +166,12 @@ def register_query_tools(server: MCPServer) -> None:
                             active_filters["user"] = user
                         if not user.is_superuser and "user_id" in active_filters:
                             active_filters["user_id"] = user.id
+                        if not user.is_superuser and model.__name__ != "Cartridge":
+                            field_names_filter = {f.name for f in model._meta.fields}
+                            if "owner" in field_names_filter and "owner" in active_filters:
+                                active_filters["owner"] = user
+                            if "owner" in field_names_filter and "owner_id" in active_filters:
+                                active_filters["owner_id"] = user.id
                         qs = qs.filter(**active_filters)
                     except Exception as e:
                         return f"过滤参数错误: {e}"
@@ -237,12 +257,23 @@ def register_query_tools(server: MCPServer) -> None:
                 except model.DoesNotExist:
                     return f"错误: 模型 '{model.__name__}' 中不存在 ID 为 {id} 的记录"
 
-                # 租户行级安全防线：非超级管理员严禁提取属于他人的私有数据。
-                # 真题库是公共资源，created_by 只标记录入人，不参与完整阅读隔离。
+                # 租户行级安全防线：非超级管理员严禁提取属于他人的私有数据（公开卡带允许查看）
                 if not user.is_superuser:
                     opts = model._meta
                     field_names = [f.name for f in opts.fields]
-                    if "user" in field_names:
+                    if model.__name__ == "Cartridge":
+                        if item.owner_id != user.id and item.visibility != "PUBLIC":
+                            return f"【安全越权拦截】用户 '{user.username}' 无权查看属于其他用户的 {opts.verbose_name} (ID: {id})"
+                    elif model.__name__ == "CartridgeShareCode":
+                        if item.cartridge.owner_id != user.id:
+                            return f"【安全越权拦截】用户 '{user.username}' 无权查看属于其他用户的 {opts.verbose_name} (ID: {id})"
+                    elif model.__name__ == "CartridgeRelease":
+                        if item.cartridge.owner_id != user.id and item.cartridge.visibility != "PUBLIC":
+                            return f"【安全越权拦截】用户 '{user.username}' 无权查看属于其他用户的 {opts.verbose_name} (ID: {id})"
+                    elif "owner" in field_names:
+                        if getattr(item, "owner_id", None) != user.id:
+                            return f"【安全越权拦截】用户 '{user.username}' 无权查看不属于您的 {opts.verbose_name} (ID: {id})"
+                    elif "user" in field_names:
                         owner = getattr(item, "user", None)
                         if model.__name__ in ("MindMap", "MistakeSource"):
                             if owner is not None and owner.id != user.id:
@@ -250,6 +281,15 @@ def register_query_tools(server: MCPServer) -> None:
                         else:
                             if owner is None or owner.id != user.id:
                                 return f"【安全越权拦截】用户 '{user.username}' 无权查看不属于您的 {opts.verbose_name} (ID: {id})"
+                    elif "subject" in field_names:
+                        subj_obj = getattr(item, "subject", None)
+                        if subj_obj is None or getattr(subj_obj, "owner_id", None) != user.id:
+                            return f"【安全越权拦截】用户 '{user.username}' 无权查看不属于您的 {opts.verbose_name} (ID: {id})"
+                    elif "chapter" in field_names:
+                        chap_obj = getattr(item, "chapter", None)
+                        subj_obj = getattr(chap_obj, "subject", None) if chap_obj is not None else None
+                        if subj_obj is None or getattr(subj_obj, "owner_id", None) != user.id:
+                            return f"【安全越权拦截】用户 '{user.username}' 无权查看不属于您的 {opts.verbose_name} (ID: {id})"
                     elif "created_by" in field_names and model.__name__ != "ExamQuestion":
                         owner = getattr(item, "created_by", None)
                         if owner is not None and owner.id != user.id:

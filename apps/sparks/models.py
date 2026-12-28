@@ -2,6 +2,7 @@
 """
 学科 Spark 灵感与思维火花记录模型 (SubjectSpark)
 """
+import uuid
 from django.conf import settings
 from django.db import models
 from apps.curriculum.models import Subject, Chapter, KnowledgePoint
@@ -9,6 +10,22 @@ from apps.curriculum.models import Subject, Chapter, KnowledgePoint
 
 class SubjectSpark(models.Model):
     """学科 Spark 灵感与思维火花记录模型"""
+    uid = models.UUIDField(
+        "全局稳定标识",
+        default=uuid.uuid4,
+        unique=True,
+        editable=False,
+        db_index=True,
+    )
+    forked_from_release = models.ForeignKey(
+        "cartridges.CartridgeRelease",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="forked_notes",
+        verbose_name="复刻来源卡带版本",
+    )
+    forked_from_uid = models.UUIDField("复刻来源 UID", null=True, blank=True, db_index=True)
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -102,6 +119,22 @@ class SubjectSpark(models.Model):
         verbose_name="关联错题实例",
         db_table="exams_subjectspark_related_mistakes",
         help_text="通过错题 ID 绑定典型的实战错题例子，作为本条笔记的实战案例",
+    )
+    related_questions = models.ManyToManyField(
+        "questions.ExamQuestion",
+        related_name="notes",
+        blank=True,
+        verbose_name="关联个人题目",
+        db_table="exams_subjectspark_related_questions",
+        help_text="绑定个人题库/试卷中的典型题目作为本条笔记的实战案例",
+    )
+    related_cartridge_questions = models.ManyToManyField(
+        "cartridges.CartridgeReleaseQuestion",
+        related_name="notes",
+        blank=True,
+        verbose_name="关联卡带快照题目",
+        db_table="exams_subjectspark_related_cartridge_questions",
+        help_text="绑定已插卡带试卷中的只读快照题目；若日后拔卡仍保留引用并标记未挂载",
     )
 
     spark_rating = models.PositiveSmallIntegerField("闪光指数(兼容保留)", choices=RATING_CHOICES, default=3)

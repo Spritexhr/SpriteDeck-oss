@@ -160,8 +160,7 @@ def register_mutation_tools(server: MCPServer) -> None:
                                     else:
                                         field_data[k] = v
 
-                                from apps.curriculum.models import Subject
-                                from apps.curriculum.services.subject_permission_service import check_user_subject_permission
+                                from apps.curriculum.models import Chapter, Subject
 
                                 PERSONAL_TENANT_MODELS = {
                                     "MistakeRecord",
@@ -172,9 +171,20 @@ def register_mutation_tools(server: MCPServer) -> None:
                                     "MindMap",
                                 }
 
-                                # 原生学科授权校验：教研人员只能在被授权管辖的学科内创建公共考题与考纲
-                                # 学员个人学习档案模型 (如 MistakeRecord, MistakeSource 等) 不受教研学科管辖限制
-                                if model.__name__ not in PERSONAL_TENANT_MODELS:
+                                # 学科归属与授权校验：
+                                # 1. 学员个人学习档案模型不受学科管辖限制；
+                                # 2. 学科所有者 (subject.owner_id == user.id) 直接放行，他人私有学科明确拒绝；
+                                # 3. 含 chapter 外键的模型 (如 KnowledgePoint) 联动核验 chapter.subject；
+                                # 4. CartridgeShareCode 联动核验 cartridge.owner。
+                                if model.__name__ == "CartridgeShareCode" and not user.is_superuser:
+                                    from apps.cartridges.models import Cartridge
+                                    target_cart = field_data.get("cartridge")
+                                    if not isinstance(target_cart, Cartridge):
+                                        cart_pk = field_data.get("cartridge_id") or target_cart
+                                        target_cart = Cartridge.objects.filter(pk=cart_pk).first() if cart_pk else None
+                                    if not target_cart or target_cart.owner_id != user.id:
+                                        return dumps({"success": False, "error": f"【安全越权拦截】用户 '{user.username}' 无权为他人卡带创建分享口令。"})
+                                elif model.__name__ not in PERSONAL_TENANT_MODELS:
                                     target_subj = None
                                     if "subject" in field_data and isinstance(field_data["subject"], Subject):
                                         target_subj = field_data["subject"]
@@ -182,16 +192,27 @@ def register_mutation_tools(server: MCPServer) -> None:
                                         target_subj = Subject.objects.filter(pk=field_data["subject_id"]).first()
                                     elif "subject" in field_data and field_data["subject"]:
                                         target_subj = Subject.objects.filter(pk=field_data["subject"]).first()
+                                    elif "chapter" in field_data or "chapter_id" in field_data:
+                                        target_chap = field_data.get("chapter")
+                                        if not isinstance(target_chap, Chapter):
+                                            chap_pk = field_data.get("chapter_id") or target_chap
+                                            target_chap = Chapter.objects.select_related("subject").filter(pk=chap_pk).first() if chap_pk else None
+                                        target_subj = getattr(target_chap, "subject", None) if target_chap else None
 
                                     if target_subj:
-                                        is_subj_allowed, subj_err = check_user_subject_permission(user, target_subj)
+                                        is_subj_allowed, subj_err = auth_manager.check_subject_access(user, target_subj)
                                         if not is_subj_allowed:
                                             return dumps({"success": False, "error": subj_err})
 
-                                # 强制绑定当前操作用户为创建者，杜绝伪造公共或他人身份
+                                # 强制绑定当前操作用户为归属者/创建者，杜绝伪造公共或他人身份
+                                if "owner" in field_names:
+                                    field_data.pop("owner_id", None)
+                                    field_data["owner"] = user
                                 if "user" in field_names:
+                                    field_data.pop("user_id", None)
                                     field_data["user"] = user
                                 if "created_by" in field_names:
+                                    field_data.pop("created_by_id", None)
                                     field_data["created_by"] = user
 
                                 instance = model(**field_data)
@@ -232,17 +253,20 @@ def register_mutation_tools(server: MCPServer) -> None:
 
                                 # 租户与学科安全隔离：
                                 # 1. 超级管理员可直接修改；
-                                # 2. 教研人员 (Staff)：维护公共学科体系 (ExamQuestion, Chapter, KnowledgePoint 等) 时，严格核验其学科管辖授权；
-                                # 3. 个人学习档案记录 (如 MistakeRecord, MistakeSource, StudyDailyLog, SubjectSpark 等)，严格校验归属人 owner.id == user.id。
+                                # 2. 个人学习档案记录严格校验归属人 user/created_by；
+                                # 3. UserCartridgeInstall 限制 user == user；
+                                # 4. CartridgeShareCode 限制 cartridge.owner == user；
+                                # 5. 含 owner 字段的模型 (Subject/ExamPaperCategory/ExamPaper/ExamQuestion/Cartridge) 限制 owner == user；
+                                # 6. 含 subject / chapter 外键的模型 (如 Chapter/KnowledgePoint) 限制所属学科 owner == user。
+                                PERSONAL_TENANT_MODELS = {
+                                    "MistakeRecord",
+                                    "MistakeSource",
+                                    "SubjectSpark",
+                                    "StudyDailyLog",
+                                    "ExamCountdownConfig",
+                                    "MindMap",
+                                }
                                 if not user.is_superuser:
-                                    PERSONAL_TENANT_MODELS = {
-                                        "MistakeRecord",
-                                        "MistakeSource",
-                                        "SubjectSpark",
-                                        "StudyDailyLog",
-                                        "ExamCountdownConfig",
-                                        "MindMap",
-                                    }
                                     if model.__name__ in PERSONAL_TENANT_MODELS:
                                         owner = getattr(instance, "user", None) or getattr(instance, "created_by", None)
                                         if owner is None:
@@ -253,22 +277,67 @@ def register_mutation_tools(server: MCPServer) -> None:
                                             return dumps(
                                                 {"success": False, "error": f"【安全越权拦截】用户 '{user.username}' 无权修改属于用户 '{owner.username}' 的记录（ID: {id}）！"},
                                             )
-                                    else:
+                                    elif model.__name__ == "UserCartridgeInstall":
+                                        if instance.user_id != user.id:
+                                            return dumps(
+                                                {"success": False, "error": f"【安全越权拦截】用户 '{user.username}' 无权修改他人的卡带槽位（ID: {id}）！"},
+                                            )
+                                    elif model.__name__ == "CartridgeShareCode":
+                                        if instance.cartridge.owner_id != user.id:
+                                            return dumps(
+                                                {"success": False, "error": f"【安全越权拦截】用户 '{user.username}' 无权修改他人卡带的分享口令（ID: {id}）！"},
+                                            )
+                                    elif "owner" in field_names:
+                                        if getattr(instance, "owner_id", None) != user.id:
+                                            return dumps(
+                                                {"success": False, "error": f"【安全越权拦截】用户 '{user.username}' 无权修改不属于您的 {model.__name__}（ID: {id}）！"},
+                                            )
+                                    elif "subject" in field_names:
                                         subj_obj = getattr(instance, "subject", None)
-                                        if subj_obj:
-                                            from apps.curriculum.services.subject_permission_service import check_user_subject_permission
-                                            is_subj_allowed, subj_err = check_user_subject_permission(user, subj_obj)
-                                            if not is_subj_allowed:
-                                                return dumps({"success": False, "error": subj_err})
-                                        else:
-                                            owner = getattr(instance, "user", None) or getattr(instance, "created_by", None)
-                                            if owner is not None and owner.id != user.id:
-                                                owner_desc = f"用户 '{owner.username}'"
-                                                return dumps(
-                                                    {"success": False, "error": f"【安全越权拦截】用户 '{user.username}' 无权修改属于 {owner_desc} 的记录（ID: {id}）！"},
-                                                )
+                                        if subj_obj is None or getattr(subj_obj, "owner_id", None) != user.id:
+                                            return dumps(
+                                                {"success": False, "error": f"【安全越权拦截】用户 '{user.username}' 无权修改不属于您私有学科的 {model.__name__}（ID: {id}）！"},
+                                            )
+                                    elif "chapter" in field_names:
+                                        chap_obj = getattr(instance, "chapter", None)
+                                        subj_obj = getattr(chap_obj, "subject", None) if chap_obj is not None else None
+                                        if subj_obj is None or getattr(subj_obj, "owner_id", None) != user.id:
+                                            return dumps(
+                                                {"success": False, "error": f"【安全越权拦截】用户 '{user.username}' 无权修改不属于您私有学科的 {model.__name__}（ID: {id}）！"},
+                                            )
+                                    else:
+                                        owner = getattr(instance, "user", None) or getattr(instance, "created_by", None)
+                                        if owner is not None and owner.id != user.id:
+                                            owner_desc = f"用户 '{owner.username}'"
+                                            return dumps(
+                                                {"success": False, "error": f"【安全越权拦截】用户 '{user.username}' 无权修改属于 {owner_desc} 的记录（ID: {id}）！"},
+                                            )
 
                                 normalized_data = _normalize_mutate_payload(model, data, include_text_aliases=True)
+                                if not user.is_superuser:
+                                    # 禁止非超管篡改归属字段
+                                    for protected_field in ("owner", "owner_id", "user", "user_id", "created_by", "created_by_id"):
+                                        normalized_data.pop(protected_field, None)
+                                    # 若迁移 subject / chapter / cartridge，必须校验目标仍归当前用户所有
+                                    if ("subject" in normalized_data or "subject_id" in normalized_data) and model.__name__ not in PERSONAL_TENANT_MODELS:
+                                        from apps.curriculum.models import Subject
+                                        new_subj_val = normalized_data.get("subject", normalized_data.get("subject_id"))
+                                        new_subj = new_subj_val if isinstance(new_subj_val, Subject) else Subject.objects.filter(pk=new_subj_val).first()
+                                        if not new_subj or new_subj.owner_id != user.id:
+                                            return dumps({"success": False, "error": f"【安全越权拦截】不能将 {model.__name__} 转移到他人或无主学科！"})
+                                    if ("chapter" in normalized_data or "chapter_id" in normalized_data) and model.__name__ not in PERSONAL_TENANT_MODELS:
+                                        from apps.curriculum.models import Chapter
+                                        new_chap_val = normalized_data.get("chapter", normalized_data.get("chapter_id"))
+                                        new_chap = new_chap_val if isinstance(new_chap_val, Chapter) else Chapter.objects.select_related("subject").filter(pk=new_chap_val).first()
+                                        new_subj = getattr(new_chap, "subject", None) if new_chap else None
+                                        if not new_subj or new_subj.owner_id != user.id:
+                                            return dumps({"success": False, "error": f"【安全越权拦截】不能将 {model.__name__} 转移到他人或无主学科章节！"})
+                                    if model.__name__ == "CartridgeShareCode" and ("cartridge" in normalized_data or "cartridge_id" in normalized_data):
+                                        from apps.cartridges.models import Cartridge
+                                        new_cart_val = normalized_data.get("cartridge", normalized_data.get("cartridge_id"))
+                                        new_cart = new_cart_val if isinstance(new_cart_val, Cartridge) else Cartridge.objects.filter(pk=new_cart_val).first()
+                                        if not new_cart or new_cart.owner_id != user.id:
+                                            return dumps({"success": False, "error": "【安全越权拦截】不能将分享口令转移到他人卡带！"})
 
                                 field_dict = {f.name: f for f in opts.fields}
                                 attname_dict = {f.attname: f for f in opts.fields}
@@ -335,14 +404,51 @@ def register_mutation_tools(server: MCPServer) -> None:
                                         {"success": False, "error": f"ID {id} 的 {model.__name__} 记录不存在"},
                                     )
 
-                                # 租户强安全：非超级管理员只能删除归属于自己的记录，严禁删除公共真题 (owner is None) 或他人真题
+                                # 租户强安全：非超级管理员只能删除归属于自己的记录，严禁删除他人或无主记录
+                                PERSONAL_TENANT_MODELS = {
+                                    "MistakeRecord",
+                                    "MistakeSource",
+                                    "SubjectSpark",
+                                    "StudyDailyLog",
+                                    "ExamCountdownConfig",
+                                    "MindMap",
+                                }
                                 if not user.is_superuser:
-                                    owner = getattr(instance, "user", None) or getattr(instance, "created_by", None)
-                                    if owner is None or owner.id != user.id:
-                                        owner_desc = "公共标准历史真题库" if owner is None else f"用户 '{owner.username}'"
-                                        return dumps(
-                                            {"success": False, "error": f"【安全越权拦截】用户 '{user.username}' 无权删除属于 {owner_desc} 的记录（ID: {id}）！"},
-                                        )
+                                    if model.__name__ == "UserCartridgeInstall":
+                                        if instance.user_id != user.id:
+                                            return dumps(
+                                                {"success": False, "error": f"【安全越权拦截】用户 '{user.username}' 无权删除他人的卡带槽位（ID: {id}）！"},
+                                            )
+                                    elif model.__name__ == "CartridgeShareCode":
+                                        if instance.cartridge.owner_id != user.id:
+                                            return dumps(
+                                                {"success": False, "error": f"【安全越权拦截】用户 '{user.username}' 无权删除他人卡带的分享口令（ID: {id}）！"},
+                                            )
+                                    elif "owner" in field_names:
+                                        if getattr(instance, "owner_id", None) != user.id:
+                                            return dumps(
+                                                {"success": False, "error": f"【安全越权拦截】用户 '{user.username}' 无权删除不属于您的 {model.__name__}（ID: {id}）！"},
+                                            )
+                                    elif "subject" in field_names and model.__name__ not in PERSONAL_TENANT_MODELS:
+                                        subj_obj = getattr(instance, "subject", None)
+                                        if subj_obj is None or getattr(subj_obj, "owner_id", None) != user.id:
+                                            return dumps(
+                                                {"success": False, "error": f"【安全越权拦截】用户 '{user.username}' 无权删除不属于您私有学科的 {model.__name__}（ID: {id}）！"},
+                                            )
+                                    elif "chapter" in field_names and model.__name__ not in PERSONAL_TENANT_MODELS:
+                                        chap_obj = getattr(instance, "chapter", None)
+                                        subj_obj = getattr(chap_obj, "subject", None) if chap_obj is not None else None
+                                        if subj_obj is None or getattr(subj_obj, "owner_id", None) != user.id:
+                                            return dumps(
+                                                {"success": False, "error": f"【安全越权拦截】用户 '{user.username}' 无权删除不属于您私有学科的 {model.__name__}（ID: {id}）！"},
+                                            )
+                                    else:
+                                        owner = getattr(instance, "user", None) or getattr(instance, "created_by", None)
+                                        if owner is None or owner.id != user.id:
+                                            owner_desc = "公共标准历史真题库" if owner is None else f"用户 '{owner.username}'"
+                                            return dumps(
+                                                {"success": False, "error": f"【安全越权拦截】用户 '{user.username}' 无权删除属于 {owner_desc} 的记录（ID: {id}）！"},
+                                            )
 
                                 # 错题本删除强规则：只要错题本下含有错题，严禁删除，除非移除所有错题
                                 if model.__name__ == "MistakeSource":

@@ -14,13 +14,15 @@
 
 ## 核心亮点
 
+- **双态知识卡带与 `.spritedeck` 离线包**：将个人试卷、学科笔记与思维导图打包为不可变版本快照（SHA-256 硬链接零拷贝媒体仓），支持在「卡带盒」热插拔、无损升级与 `.spritedeck` 离线包流式导出 / 分片导入（附静态 SVG 安全校验；详情见 [docs/spritedeck-archive-v1.md](docs/spritedeck-archive-v1.md)）。
 - **多维题库与考频反推**：按「科目 → 试卷类别 → 卷次 → 章节 → 考点」组织题目，避免真题与模拟卷混淆；关联考点后通过信号自动反向计算真题考查频次。
-- **错题深度复盘工坊**：支持完整拍照/截图保留（无需强制裁切）、错因根因分类、掌握度星级（0～3 星）、周度复盘节奏与自定义私有错题本。
-- **交互式思维导图 & 错题联动**：内置 4 套主题与 4 种布局，支持 KaTeX 原生公式、裸写工程公式自动规范化、以及在知识点节点上直接挂接待攻克错题与徽标汇总。
-- **全离线 LaTeX / 化学式渲染**：前端集成 KaTeX + `mhchem` 扩展（支持 `\ce{...}` 化学式与 `\pu{...}` 单位），Django Admin 集成静态化 MathJax，内网与离线环境同样清晰渲染。
+- **错题深度复盘工坊**：支持完整拍照/截图保留（无需强制裁切）、错因根因分类、掌握度星级（0～3 星）、选择题交互自测与卡带原题保底快照（拔卡不断链）。
+- **学科笔记多维绑定与单栏阅读器**：重构单栏文章阅读/写作视图，支持笔记双向绑定考点、错题、个人题目与卡带题目，并在各详情页反向展示关联笔记。
+- **暖纸衬线设计系统与深浅主题**：全新轻灵题库视觉语言、离线字体与自动/手动深浅主题切换，全离线 KaTeX / MathJax + `mhchem` 化学式原生渲染。
+- **交互式思维导图 & 错题联动**：内置 4 套主题与 4 种布局，支持裸写工程公式自动规范化与知识点节点待攻克错题聚合。
 - **学习日记、番茄钟与回收站**：内置每日专注记录、番茄钟自动汇总与原子化回收站批次恢复，降低误删风险。
-- **原生 MCP AI 协作中枢**：独立提供 Streamable HTTP (`/mcp`)、兼容 SSE (`/sse`)、OAuth 2.1 (PKCE) 与短期图片上传票据 (`/uploads`)，并内建 LaTeX 排版质检与原地原子修复闭环。
-- **严格单用户自托管**：默认关闭公开注册，首次启动可通过 Web 向导、环境变量或 CLI 创建唯一所有者账号，数据 100% 留存在你自己的设备上。
+- **原生 MCP AI 协作中枢**：独立提供 Streamable HTTP (`/mcp`)、兼容 SSE (`/sse`)、OAuth 2.1 (PKCE，支持 ChatGPT / Gemini / Cursor 回调)、短期图片上传票据 (`/uploads`)、`.spritedeck` 离线包短期票据下载 (`/exports`) 及卡带管理工具。
+- **严格单用户自托管与二元权限模型**：默认 `SINGLE_USER_MODE=true` / `MAX_USERS=1` 关闭公开注册，前端支持 60 秒一次性 SSO 票据自动免密登录 Django Admin，精简单用户卡带界面与二元角色后台。
 
 ---
 
@@ -60,7 +62,7 @@ docker compose exec backend python manage.py init_single_user \
   --username owner \
   --password 'YourStrongPassword123!'
 
-# 5. 一键导入 100% 原创脱敏示例数据（1 个科目、3 章 5 考点、5 道自编题、2 条错题、1 条导图）
+# 5. 一键导入 100% 原创脱敏示例数据（1 个科目、3 章 5 考点、5 道自编题、2 条错题、1 条导图、1 篇绑定笔记、1 张 v1.0.0 示范卡带）
 docker compose exec backend python manage.py seed_demo
 ```
 
@@ -154,15 +156,14 @@ claude mcp add --transport http spritedeck \
   --header "Authorization: Bearer ${MCP_AUTH_TOKEN}"
 ```
 
-### 3. Gemini 网页端 / 无自定义请求头客户端
+### 3. Gemini / ChatGPT 网页端 / 无自定义请求头客户端
 
-内置 **OAuth 2.1 授权码 + PKCE** 支持：在 `.env` 配置 `MCP_PUBLIC_BASE_URL` 与 `MCP_HTTPS_HOSTS`，通过预设 `MCP_OAUTH_CLIENT_ID` / `MCP_OAUTH_CLIENT_SECRET` 或 `POST /oauth/register` 动态注册即可连接（详见 [mcp_server/README.md](mcp_server/README.md#gemini-网页端)）。
+内置 **OAuth 2.1 授权码 + PKCE** 支持（默认白名单已放行 Gemini、ChatGPT、Grok 与 Cursor 官方回调）：在 `.env` 配置 `MCP_PUBLIC_BASE_URL` 与 `MCP_HTTPS_HOSTS`，通过预设 `MCP_OAUTH_CLIENT_ID` / `MCP_OAUTH_CLIENT_SECRET` 或 `POST /oauth/register` 动态注册即可连接（详见 [mcp_server/README.md](mcp_server/README.md#gemini-网页端)）。
 
-### 4. 图片上传通道（全入口统一）
+### 4. 图片上传与 `.spritedeck` 离线包传输通道
 
-- **首选（零 Token）**：调用 `django_create_upload_session` 生成 30 分钟短期上传页（支持拖拽多图与 `.zip` 切图包），再用 `django_inspect_upload_session` 获取 `upload://<ticket>/<file_id>`；
-- **CLI / IDE 直传**：携带 `Authorization: Bearer` 向 `POST /uploads` 发送 `multipart/form-data`；
-- **兜底**：单张小图支持 `data:image/png;base64,...` Data URI。
+- **图片上传（零 Token 推荐）**：调用 `django_create_upload_session` 生成 30 分钟短期上传页（支持拖拽多图与 `.zip` 切图包），再用 `django_inspect_upload_session` 获取 `upload://<ticket>/<file_id>`；CLI/IDE 可直接 `POST /uploads`（`multipart/form-data`）；单张小图支持 Base64 Data URI 兜底。
+- **`.spritedeck` 离线包导入导出**：通过 `django_cartridge_manage` 支持 `inspect_archive`、`import_archive` 与 `export_archive`（返回 `/exports/<export_id>/<filename>` 30 分钟短期下载票据；OSS 版仍保持零 Pandoc、不含服务端 `.docx` 讲义导出）。
 
 ---
 
@@ -212,14 +213,16 @@ docker compose config --quiet
 
 ```text
 apps/
-  common/       # 认证、单用户模式服务、回收站、seed_demo 示例命令与通用基类
+  cartridges/   # 双态知识卡带、不可变版本快照、MediaBlob 媒体仓与 .spritedeck 离线包导入导出
+  common/       # 认证、Admin SSO/CSRF、单用户模式服务、回收站、seed_demo 示例命令与通用基类
   curriculum/   # 科目、章节、考点、学科题型配置与思维导图
   questions/    # 真题、试卷类别与卷次
-  mistakes/     # 错题记录与自定义私有错题本
-  sparks/       # 学科笔记与灵感
+  mistakes/     # 错题记录、卡带原题保底快照与自定义私有错题本
+  sparks/       # 学科笔记与灵感（支持考点/错题/题目多维双向绑定）
   study_logs/   # 学习日记、番茄钟与倒计时配置
 docs/
   screenshots/  # README 截图占位区与规范
+  spritedeck-archive-v1.md  # .spritedeck 离线归档包格式契约规范
 exams/          # 向后兼容路由、服务层与管理命令
 frontend/       # Vue 3 + TypeScript + TailwindCSS 前端
 knowledge_db/   # Django 项目配置（环境变量驱动）

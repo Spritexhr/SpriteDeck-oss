@@ -46,10 +46,34 @@ current_public_base_url: contextvars.ContextVar[Optional[str]] = contextvars.Con
 # 默认会话超时时长：24小时
 DEFAULT_SESSION_TIMEOUT_SECONDS = 86400
 
+# 普通用户可自主管理的业务模型白名单（二元权限模型：管理员=全站，普通用户=白名单业务模型+行级 owner 隔离）
+USER_BUSINESS_MODELS = frozenset({
+    ("curriculum", "subject"),
+    ("curriculum", "chapter"),
+    ("curriculum", "knowledgepoint"),
+    ("curriculum", "mindmap"),
+    ("curriculum", "subjectquestiontype"),
+    ("questions", "exampapercategory"),
+    ("questions", "exampaper"),
+    ("questions", "examquestion"),
+    ("mistakes", "mistakerecord"),
+    ("mistakes", "mistakesource"),
+    ("study_logs", "studydailylog"),
+    ("study_logs", "examcountdownconfig"),
+    ("study_logs", "pomodorosubject"),
+    ("study_logs", "pomodorosession"),
+    ("sparks", "subjectspark"),
+    ("cartridges", "cartridge"),
+    ("cartridges", "cartridgerecipeitem"),
+    ("cartridges", "cartridgerelease"),
+    ("cartridges", "cartridgesharecode"),
+    ("cartridges", "usercartridgeinstall"),
+})
+
 
 @dataclass
 class MCPSession:
-    """MCP 用户会话数据结构（含 User 对象与权限集合的进程级热缓存）"""
+    """MCP 用户会话数据结构（含 User 对象的进程级热缓存）"""
 
     token: str
     user_id: int
@@ -63,10 +87,8 @@ class MCPSession:
     # 进程级缓存字段（不持久化到磁盘）
     _cached_user: Optional[User] = field(default=None, repr=False)
     _cached_user_ts: float = field(default=0.0, repr=False)
-    _cached_perms: Optional[set] = field(default=None, repr=False)
-    _cached_perms_ts: float = field(default=0.0, repr=False)
 
-    # 缓存有效期 (秒)：User 对象与权限集合在内存中保持 120 秒
+    # 缓存有效期 (秒)：User 对象在内存中保持 120 秒
     _CACHE_TTL: float = field(default=120.0, repr=False)
 
     def is_expired(self, timeout_seconds: int = DEFAULT_SESSION_TIMEOUT_SECONDS) -> bool:
@@ -98,30 +120,10 @@ class MCPSession:
             self._cached_user = None
             return None
 
-    def get_user_perms(self) -> set:
-        """
-        获取用户全部权限码集合（带进程级热缓存）
-        Django 的 user.has_perm() 每次调用都会触发数据库查询（查 auth_permission + group 关联表），
-        在 MCP 工具频繁调用场景下开销巨大。此方法一次性拉取全部权限并缓存，后续直接内存比对。
-        """
-        import time
-        now = time.monotonic()
-        if self._cached_perms is not None and (now - self._cached_perms_ts) < self._CACHE_TTL:
-            return self._cached_perms
-        user = self.get_user()
-        if not user:
-            return set()
-        perms = user.get_all_permissions()
-        self._cached_perms = perms
-        self._cached_perms_ts = now
-        return perms
-
     def invalidate_cache(self) -> None:
-        """强制清除缓存（用于权限变更后立即生效）"""
+        """强制清除缓存（用于账号状态变更后立即生效）"""
         self._cached_user = None
         self._cached_user_ts = 0.0
-        self._cached_perms = None
-        self._cached_perms_ts = 0.0
 
 
 class MCPAuthManager:
@@ -304,14 +306,16 @@ class MCPAuthManager:
 
         with self._lock:
             session = self._sessions.get(token)
-        # 惰性注册静态 Token：避免 MCP 先于首次初始化启动时，建号后静态 Token 仍返回 401
+
         if not session:
             static_token = os.environ.get("MCP_STATIC_ADMIN_TOKEN", "").strip()
             if static_token and hmac.compare_digest(token, static_token):
                 self._ensure_static_admin_token()
                 with self._lock:
                     session = self._sessions.get(token)
+
         with self._lock:
+            session = self._sessions.get(token)
             if not session:
                 return None
 
@@ -414,87 +418,52 @@ class MCPAuthManager:
         self, user: User, model_cls: type[Model], action: str
     ) -> Tuple[bool, str]:
         """
-        检查用户对指定 Django 模型的增删改查权限。
-        action 取值: 'view', 'add', 'change', 'delete'
-
-        【性能优化】使用 MCPSession 中缓存的权限集合进行纯内存比对，
-        避免 Django 原生 user.has_perm() 每次调用都触发 3-5 条数据库查询
-        （auth_permission + auth_user_groups + auth_group_permissions 联表）。
+        二元权限模型校验（超级管理员 / 普通用户，彻底摆脱 Django Group 与 auth_permission 联表查询）：
+        1. 未登录或已禁用账号一律拒绝；
+        2. 超级管理员 (is_superuser=True) 拥有全站模型权限；
+        3. 普通用户可自主访问与维护 USER_BUSINESS_MODELS 中的全部个人业务与卡带模型
+           （具体跨用户读写由查询/变更工具的行级 owner=user / user=user 强隔离）；
+        4. 其余系统管理模型（User、Group、Permission 等）仅限超级管理员。
         """
+        if not user or not getattr(user, "is_authenticated", False) or not getattr(user, "is_active", False):
+            return False, "【权限拒绝】用户未登录或账号已被禁用。"
+
         if user.is_superuser:
             return True, ""
 
         app_label = model_cls._meta.app_label
         model_name = model_cls._meta.model_name
-        perm_code = f"{app_label}.{action}_{model_name}"
+        if (app_label, model_name) in USER_BUSINESS_MODELS:
+            return True, ""
 
-        # 尝试从当前会话获取缓存的权限集合（O(1) 内存查找）
-        session = self.get_current_session()
-        if session and session.user_id == user.id:
-            cached_perms = session.get_user_perms()
-            if action == "view":
-                has_perm = perm_code in cached_perms or f"{app_label}.change_{model_name}" in cached_perms
-            else:
-                has_perm = perm_code in cached_perms
-        else:
-            # 回退到 Django 原生查询（仅在会话不匹配时触发）
-            if action == "view":
-                has_perm = user.has_perm(perm_code) or user.has_perm(
-                    f"{app_label}.change_{model_name}"
-                )
-            else:
-                has_perm = user.has_perm(perm_code)
+        return False, (
+            f"【权限拒绝】操作模型 '{model_cls.__name__}' 仅限超级管理员执行。"
+        )
 
-        if not has_perm:
-            action_names = {
-                "view": "查看 (view)",
-                "add": "新增 (add)",
-                "change": "修改 (change)",
-                "delete": "删除 (delete)",
-            }
-            act_desc = action_names.get(action, action)
-            return False, (
-                f"【权限拒绝】用户 '{user.username}' 缺少对模型 '{model_cls.__name__}' "
-                f"的 {act_desc} 权限 (需要 '{perm_code}')。"
-            )
-
-        return True, ""
+    def check_subject_access(self, user: User, subject) -> Tuple[bool, str]:
+        """
+        二元私有学科管辖权校验：
+        1. 未登录或已禁用账号拒绝；
+        2. 超级管理员全局放行；
+        3. 普通用户仅可操作归属自己 (subject.owner_id == user.id) 的私有学科。
+        """
+        from apps.curriculum.services.subject_permission_service import check_user_subject_permission
+        return check_user_subject_permission(user, subject)
 
     def get_user_accessible_models(
         self, user: User, model_dict: Dict[str, type[Model]]
     ) -> Dict[str, type[Model]]:
-        """过滤出当前用户具备至少一项操作权限 (view/add/change/delete) 的模型字典"""
+        """过滤出当前用户可访问的模型字典（超管返回全部，普通用户返回业务模型白名单子集）。"""
+        if not user or not getattr(user, "is_authenticated", False) or not getattr(user, "is_active", False):
+            return {}
         if user.is_superuser:
             return model_dict
 
-        # 使用缓存权限集合进行批量过滤
-        session = self.get_current_session()
-        if session and session.user_id == user.id:
-            cached_perms = session.get_user_perms()
-            accessible = {}
-            for name, cls in model_dict.items():
-                app_label = cls._meta.app_label
-                mn = cls._meta.model_name
-                can_access = any(
-                    f"{app_label}.{act}_{mn}" in cached_perms
-                    for act in ("view", "change", "add", "delete")
-                )
-                if can_access:
-                    accessible[name] = cls
-            return accessible
-
-        # 回退：无缓存时使用 Django 原生权限查询
-        accessible = {}
-        for name, cls in model_dict.items():
-            app_label = cls._meta.app_label
-            mn = cls._meta.model_name
-            can_access = any(
-                user.has_perm(f"{app_label}.{act}_{mn}")
-                for act in ("view", "change", "add", "delete")
-            )
-            if can_access:
-                accessible[name] = cls
-        return accessible
+        return {
+            name: cls
+            for name, cls in model_dict.items()
+            if (cls._meta.app_label, cls._meta.model_name) in USER_BUSINESS_MODELS
+        }
 
     def _prune_expired_sessions(self) -> None:
         """清理已超时的会话（内部调用，需在锁内执行）"""

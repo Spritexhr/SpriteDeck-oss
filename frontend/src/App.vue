@@ -4,40 +4,45 @@
     <router-view />
   </div>
 
-  <!-- 主系统工作台布局 (含侧边栏、顶部导航与主视图) -->
-  <div v-else class="h-screen flex bg-[#F5F5F7] font-sans text-apple-gray-800 overflow-hidden relative selection:bg-apple-blue/15 selection:text-apple-blue">
-    <!-- 环境微光弥散底图 (Apple Ambient Radiance) -->
-    <div class="absolute -top-32 -left-32 w-96 h-96 bg-blue-400/8 rounded-full blur-3xl pointer-events-none"></div>
-    <div class="absolute top-1/3 -right-32 w-96 h-96 bg-purple-400/8 rounded-full blur-3xl pointer-events-none"></div>
-
-    <!-- 侧边栏 (通顶布局，支持阻尼折叠/展开与移动端抽屉) -->
-    <AppSidebar 
-      :is-open="sidebarOpen" 
+  <!-- 主系统工作台布局 (Claude 暖纸无顶栏壳层) -->
+  <div v-else class="h-screen flex bg-surface-canvas dark:bg-dark-surface-canvas font-sans text-ink-primary dark:text-dark-ink-primary overflow-hidden relative selection:bg-accent/20 selection:text-ink-primary dark:selection:bg-accent-dark/30 dark:selection:text-dark-ink-primary">
+    <!-- 侧边栏 (通顶布局，支持折叠与移动端抽屉) -->
+    <AppSidebar
+      :is-open="sidebarOpen"
       :is-collapsed="sidebarCollapsed"
-      @close="sidebarOpen = false" 
+      @close="sidebarOpen = false"
+      @toggle-collapse="toggleSidebarCollapse"
+      @open-search="openSearchModal"
     />
 
-    <!-- 移动端侧边栏遮罩 (柔和高斯模糊半透明) -->
+    <!-- 移动端侧边栏遮罩 -->
     <transition name="scrim">
-      <div 
-        v-if="sidebarOpen" 
-        @click="sidebarOpen = false" 
-        class="fixed inset-0 bg-black/25 backdrop-blur-sm z-40 sm:hidden"
+      <div
+        v-if="sidebarOpen"
+        @click="sidebarOpen = false"
+        class="fixed inset-0 bg-ink-primary/25 dark:bg-black/45 z-40 sm:hidden"
       ></div>
     </transition>
 
-    <!-- 右侧工作区主体 (含半透明毛玻璃 Header 与主视图路由) -->
-    <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative z-10">
-      <!-- 统一精致工作台顶部栏 (Apple Translucent Floating Chrome) -->
-      <AppNavbar 
+    <!-- 右侧工作区主体 -->
+    <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+      <!-- 轻量化无底边框上下文条 -->
+      <AppNavbar
         :is-sidebar-collapsed="sidebarCollapsed"
-        @toggle-sidebar="sidebarOpen = !sidebarOpen" 
+        @toggle-sidebar="sidebarOpen = !sidebarOpen"
         @toggle-collapse="toggleSidebarCollapse"
         @open-search="openSearchModal"
       />
 
-      <!-- 主视图路由区域 (带 Apple 弹簧视图过渡与自适应阻尼滚动) -->
-      <main id="main-scroll-container" class="flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6 lg:px-8 space-y-6">
+      <!-- 主视图路由区域（全高工作台路由采用无外边距停靠布局） -->
+      <main
+        id="main-scroll-container"
+        :class="
+          isFullBleedRoute
+            ? 'flex-1 min-h-0 overflow-hidden'
+            : 'flex-1 overflow-y-auto px-4 pt-3 sm:pt-7 pb-8 sm:px-6 lg:px-10 space-y-6'
+        "
+      >
         <router-view v-slot="{ Component }">
           <transition name="apple-view" mode="out-in">
             <component :is="Component" :key="$route.path" />
@@ -48,16 +53,16 @@
 
     <!-- 全局跨模块 Spotlight 风格检索模态窗 (⌘K / Ctrl+K) -->
     <transition name="spotlight">
-      <div 
-        v-if="searchOpen" 
-        class="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-black/30 backdrop-blur-md"
+      <div
+        v-if="searchOpen"
+        class="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-ink-primary/25 dark:bg-black/50 backdrop-blur-[2px]"
         @click.self="searchOpen = false"
       >
-        <div class="w-full max-w-2xl glass-modal rounded-2xl shadow-apple-modal border border-white/80 overflow-hidden flex flex-col max-h-[80vh] transition-all">
+        <div class="w-full max-w-2xl bg-surface-card dark:bg-dark-surface-card rounded-xl shadow-overlay-light dark:shadow-overlay-dark border border-border-strong dark:border-dark-border-strong overflow-hidden flex flex-col max-h-[80vh] transition-all">
           <!-- 搜索输入头 -->
-          <div class="p-4 border-b border-black/[0.06] flex items-center gap-3 bg-white/70">
-            <svg class="w-5 h-5 text-apple-blue shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          <div class="p-4 border-b border-border-subtle dark:border-dark-border-subtle flex items-center gap-3 bg-surface-card dark:bg-dark-surface-card">
+            <svg class="w-5 h-5 text-accent dark:text-accent-dark shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
             <input
               ref="searchInputRef"
@@ -67,12 +72,13 @@
               @keydown.up.prevent="selectPrev"
               @keydown.enter.prevent="selectCurrent"
               type="text"
-              placeholder="Spotlight 全库快速检索：题号、题干、考点公式、错因反思、灵感..."
-              class="flex-1 bg-transparent text-sm sm:text-base font-semibold text-apple-gray-900 placeholder:text-apple-gray-400 focus:outline-none"
+              placeholder="全库快速检索：题号、题干、考点公式、错因反思、笔记..."
+              class="flex-1 bg-transparent text-sm sm:text-base font-normal text-ink-primary dark:text-dark-ink-primary placeholder:text-ink-muted dark:placeholder:text-dark-ink-muted focus:outline-none"
             />
-            <button 
-              @click="searchOpen = false" 
-              class="px-2.5 py-1 text-apple-gray-600 hover:text-apple-gray-900 rounded-md hover:bg-black/[0.05] text-xs font-mono border border-black/[0.08] spring-press"
+            <button
+              type="button"
+              @click="searchOpen = false"
+              class="px-2 py-1 text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary rounded-md hover:bg-surface-inset dark:hover:bg-dark-surface-inset text-xs font-mono border border-border-subtle dark:border-dark-border-subtle"
               title="关闭 (ESC)"
             >
               ESC
@@ -81,46 +87,46 @@
 
           <!-- 结果展示列表 -->
           <div class="flex-1 overflow-y-auto p-3 space-y-4">
-            <div v-if="searchLoading" class="p-8 text-center text-xs sm:text-sm text-apple-gray-500 animate-pulse font-medium">
+            <div v-if="searchLoading" class="p-8 text-center text-xs sm:text-sm text-ink-secondary dark:text-dark-ink-secondary animate-pulse">
               正在跨模块全库检索...
             </div>
 
-            <div v-else-if="!searchQuery.trim()" class="p-8 text-center text-xs sm:text-sm text-apple-gray-500">
+            <div v-else-if="!searchQuery.trim()" class="p-8 text-center text-xs sm:text-sm text-ink-secondary dark:text-dark-ink-secondary">
               输入关键字，即时查找试卷题目、错题、考点笔记与学科笔记
             </div>
 
             <div v-else-if="isEmptyResults" class="p-8 text-center space-y-3">
-              <div class="text-xs sm:text-sm text-apple-gray-500">
-                快捷索引未直接命中 “{{ searchQuery }}”，可点击下方通道前往题库进行全库深度检索：
+              <div class="text-xs sm:text-sm text-ink-secondary dark:text-dark-ink-secondary">
+                快捷索引未直接命中 “{{ searchQuery }}”，可前往对应模块深度检索：
               </div>
               <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
                 <button
                   type="button"
                   @click="goToQuestionsSearch(searchQuery)"
-                  class="px-3.5 py-1.5 rounded-full bg-apple-blue/10 hover:bg-apple-blue/20 text-apple-blue text-xs font-semibold border border-apple-blue/25 spring-press transition-all cursor-pointer"
+                  class="px-3.5 py-1.5 rounded-lg bg-surface-inset dark:bg-dark-surface-inset hover:border-border-strong dark:hover:border-dark-border-strong text-ink-primary dark:text-dark-ink-primary text-xs font-medium border border-border-subtle dark:border-dark-border-subtle transition-colors cursor-pointer"
                 >
-                  在试卷库全库搜索 “{{ searchQuery }}” →
+                  在题库试卷搜索 “{{ searchQuery }}” →
                 </button>
                 <button
                   type="button"
                   @click="goToKnowledgeTreeSearch(searchQuery)"
-                  class="px-3.5 py-1.5 rounded-full bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 text-xs font-semibold border border-indigo-500/25 spring-press transition-all cursor-pointer"
+                  class="px-3.5 py-1.5 rounded-lg bg-surface-inset dark:bg-dark-surface-inset hover:border-border-strong dark:hover:border-dark-border-strong text-ink-primary dark:text-dark-ink-primary text-xs font-medium border border-border-subtle dark:border-dark-border-subtle transition-colors cursor-pointer"
                 >
-                  🗺️ 在考点图谱搜索 “{{ searchQuery }}” →
+                  在考点目录搜索 “{{ searchQuery }}” →
                 </button>
                 <button
                   type="button"
                   @click="goToMistakesSearch(searchQuery)"
-                  class="px-3.5 py-1.5 rounded-full bg-red-500/10 hover:bg-red-500/20 text-apple-red text-xs font-semibold border border-red-500/25 spring-press transition-all cursor-pointer"
+                  class="px-3.5 py-1.5 rounded-lg bg-surface-inset dark:bg-dark-surface-inset hover:border-border-strong dark:hover:border-dark-border-strong text-ink-primary dark:text-dark-ink-primary text-xs font-medium border border-border-subtle dark:border-dark-border-subtle transition-colors cursor-pointer"
                 >
-                  📝 在错题工坊搜索 “{{ searchQuery }}” →
+                  在错题本搜索 “{{ searchQuery }}” →
                 </button>
                 <button
                   type="button"
                   @click="goToSparksSearch(searchQuery)"
-                  class="px-3.5 py-1.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 text-apple-orange text-xs font-semibold border border-amber-500/25 spring-press transition-all cursor-pointer"
+                  class="px-3.5 py-1.5 rounded-lg bg-surface-inset dark:bg-dark-surface-inset hover:border-border-strong dark:hover:border-dark-border-strong text-ink-primary dark:text-dark-ink-primary text-xs font-medium border border-border-subtle dark:border-dark-border-subtle transition-colors cursor-pointer"
                 >
-                  ⚡ 在灵感库搜索 “{{ searchQuery }}” →
+                  在学科笔记搜索 “{{ searchQuery }}” →
                 </button>
               </div>
             </div>
@@ -128,43 +134,41 @@
             <div v-else class="space-y-4 text-xs sm:text-sm">
               <!-- 1. 真题结果 -->
               <div v-if="searchResults.questions.length" class="space-y-1">
-                <div class="flex items-center justify-between text-xs font-semibold text-apple-gray-500 uppercase tracking-wider px-2">
+                <div class="flex items-center justify-between text-xs font-medium text-ink-muted dark:text-dark-ink-muted px-2">
                   <span>试卷题目 ({{ searchResults.questions.length }})</span>
                   <button
                     type="button"
                     @click.stop="goToQuestionsSearch(searchQuery)"
-                    class="text-[11px] text-apple-blue hover:text-apple-blue-hover capitalize font-medium flex items-center gap-0.5 spring-press transition-colors cursor-pointer"
+                    class="text-xs text-accent dark:text-accent-dark hover:underline font-medium flex items-center gap-0.5 cursor-pointer"
                   >
-                    <span>在题库中查看全部匹配</span>
+                    <span>查看全部匹配</span>
                     <span>→</span>
                   </button>
                 </div>
-                <div 
-                  v-for="item in searchResults.questions" 
+                <div
+                  v-for="item in searchResults.questions"
                   :key="'q-' + item.id"
                   :id="'spotlight-item-' + getFlatIndex('question', item.id)"
                   @click="navigateResult(item.url)"
                   @mouseenter="activeIndex = getFlatIndex('question', item.id)"
                   :class="[
                     activeIndex === getFlatIndex('question', item.id)
-                      ? 'bg-black/[0.06] border-black/[0.08]' 
-                      : 'hover:bg-black/[0.03] border-transparent',
-                    'p-3 rounded-xl border cursor-pointer transition-colors flex items-start justify-between group select-none active:bg-black/[0.08]'
+                      ? 'bg-surface-inset dark:bg-dark-surface-inset'
+                      : 'hover:bg-surface-inset/70 dark:hover:bg-dark-surface-inset/70',
+                    'p-3 rounded-lg cursor-pointer transition-colors flex items-start justify-between group select-none'
                   ]"
                 >
-                  <div class="space-y-1 truncate mr-2">
-                    <div 
-                      class="font-semibold text-sm transition-colors"
-                      :class="activeIndex === getFlatIndex('question', item.id) ? 'text-apple-blue' : 'text-apple-gray-900 group-hover:text-apple-blue'"
-                    >
-                      {{ item.title }}
+                  <div class="space-y-0.5 truncate mr-2">
+                    <div class="font-medium text-sm text-ink-primary dark:text-dark-ink-primary flex items-center gap-1.5">
+                      <span class="truncate">{{ item.title }}</span>
+                      <span v-if="(item as any).is_readonly" class="px-1.5 py-0.5 rounded bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle text-ink-secondary dark:text-dark-ink-secondary text-xs shrink-0 leading-none">只读</span>
                     </div>
-                    <div class="text-apple-gray-600 truncate text-xs">{{ item.snippet }}</div>
+                    <div class="text-ink-secondary dark:text-dark-ink-secondary truncate text-xs">{{ item.snippet }}</div>
                   </div>
-                  <button 
+                  <button
                     type="button"
                     @click.stop="navigateResult(item.url)"
-                    class="text-xs text-apple-gray-500 group-hover:text-apple-blue shrink-0 pt-0.5 font-semibold hover:underline"
+                    class="text-xs text-ink-muted dark:text-dark-ink-muted group-hover:text-ink-primary dark:group-hover:text-dark-ink-primary shrink-0 pt-0.5 font-medium"
                   >
                     查看 →
                   </button>
@@ -173,43 +177,41 @@
 
               <!-- 2. 核心考点结果 -->
               <div v-if="searchResults.knowledge_points.length" class="space-y-1">
-                <div class="flex items-center justify-between text-xs font-semibold text-apple-gray-500 uppercase tracking-wider px-2">
-                  <span>考点图谱 ({{ searchResults.knowledge_points.length }})</span>
+                <div class="flex items-center justify-between text-xs font-medium text-ink-muted dark:text-dark-ink-muted px-2">
+                  <span>考点目录 ({{ searchResults.knowledge_points.length }})</span>
                   <button
                     type="button"
                     @click.stop="goToKnowledgeTreeSearch(searchQuery)"
-                    class="text-[11px] text-apple-indigo hover:text-indigo-700 capitalize font-medium flex items-center gap-0.5 spring-press transition-colors cursor-pointer"
+                    class="text-xs text-accent dark:text-accent-dark hover:underline font-medium flex items-center gap-0.5 cursor-pointer"
                   >
-                    <span>在考点图谱中查看全部匹配</span>
+                    <span>查看全部匹配</span>
                     <span>→</span>
                   </button>
                 </div>
-                <div 
-                  v-for="item in searchResults.knowledge_points" 
+                <div
+                  v-for="item in searchResults.knowledge_points"
                   :key="'kp-' + item.id"
                   :id="'spotlight-item-' + getFlatIndex('knowledge_point', item.id)"
                   @click="navigateResult(item.url)"
                   @mouseenter="activeIndex = getFlatIndex('knowledge_point', item.id)"
                   :class="[
                     activeIndex === getFlatIndex('knowledge_point', item.id)
-                      ? 'bg-black/[0.06] border-black/[0.08]' 
-                      : 'hover:bg-black/[0.03] border-transparent',
-                    'p-3 rounded-xl border cursor-pointer transition-colors flex items-start justify-between group select-none active:bg-black/[0.08]'
+                      ? 'bg-surface-inset dark:bg-dark-surface-inset'
+                      : 'hover:bg-surface-inset/70 dark:hover:bg-dark-surface-inset/70',
+                    'p-3 rounded-lg cursor-pointer transition-colors flex items-start justify-between group select-none'
                   ]"
                 >
-                  <div class="space-y-1 truncate mr-2">
-                    <div 
-                      class="font-semibold text-sm transition-colors"
-                      :class="activeIndex === getFlatIndex('knowledge_point', item.id) ? 'text-apple-indigo' : 'text-apple-gray-900 group-hover:text-apple-indigo'"
-                    >
-                      {{ item.title }}
+                  <div class="space-y-0.5 truncate mr-2">
+                    <div class="font-medium text-sm text-ink-primary dark:text-dark-ink-primary flex items-center gap-1.5">
+                      <span class="truncate">{{ item.title }}</span>
+                      <span v-if="(item as any).is_readonly" class="px-1.5 py-0.5 rounded bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle text-ink-secondary dark:text-dark-ink-secondary text-xs shrink-0 leading-none">只读</span>
                     </div>
-                    <div class="text-apple-gray-600 truncate text-xs font-mono">{{ item.snippet }}</div>
+                    <div class="text-ink-secondary dark:text-dark-ink-secondary truncate text-xs font-mono">{{ item.snippet }}</div>
                   </div>
-                  <button 
+                  <button
                     type="button"
                     @click.stop="navigateResult(item.url)"
-                    class="text-xs text-apple-gray-500 group-hover:text-apple-indigo shrink-0 pt-0.5 font-semibold hover:underline"
+                    class="text-xs text-ink-muted dark:text-dark-ink-muted group-hover:text-ink-primary dark:group-hover:text-dark-ink-primary shrink-0 pt-0.5 font-medium"
                   >
                     查看 →
                   </button>
@@ -218,88 +220,83 @@
 
               <!-- 3. 错题反思结果 -->
               <div v-if="searchResults.mistakes.length" class="space-y-1">
-                <div class="flex items-center justify-between text-xs font-semibold text-apple-gray-500 uppercase tracking-wider px-2">
+                <div class="flex items-center justify-between text-xs font-medium text-ink-muted dark:text-dark-ink-muted px-2">
                   <span>错题反思 ({{ searchResults.mistakes.length }})</span>
                   <button
                     type="button"
                     @click.stop="goToMistakesSearch(searchQuery)"
-                    class="text-[11px] text-apple-red hover:text-red-700 capitalize font-medium flex items-center gap-0.5 spring-press transition-colors cursor-pointer"
+                    class="text-xs text-accent dark:text-accent-dark hover:underline font-medium flex items-center gap-0.5 cursor-pointer"
                   >
-                    <span>在错题本中查看全部匹配</span>
+                    <span>查看全部匹配</span>
                     <span>→</span>
                   </button>
                 </div>
-                <div 
-                  v-for="item in searchResults.mistakes" 
+                <div
+                  v-for="item in searchResults.mistakes"
                   :key="'m-' + item.id"
                   :id="'spotlight-item-' + getFlatIndex('mistake', item.id)"
                   @click="navigateResult(item.url)"
                   @mouseenter="activeIndex = getFlatIndex('mistake', item.id)"
                   :class="[
                     activeIndex === getFlatIndex('mistake', item.id)
-                      ? 'bg-black/[0.06] border-black/[0.08]' 
-                      : 'hover:bg-black/[0.03] border-transparent',
-                    'p-3 rounded-xl border cursor-pointer transition-colors flex items-start justify-between group select-none active:bg-black/[0.08]'
+                      ? 'bg-surface-inset dark:bg-dark-surface-inset'
+                      : 'hover:bg-surface-inset/70 dark:hover:bg-dark-surface-inset/70',
+                    'p-3 rounded-lg cursor-pointer transition-colors flex items-start justify-between group select-none'
                   ]"
                 >
-                  <div class="space-y-1 truncate mr-2">
-                    <div 
-                      class="font-semibold text-sm transition-colors"
-                      :class="activeIndex === getFlatIndex('mistake', item.id) ? 'text-apple-red' : 'text-apple-gray-900 group-hover:text-apple-red'"
-                    >
+                  <div class="space-y-0.5 truncate mr-2">
+                    <div class="font-medium text-sm text-ink-primary dark:text-dark-ink-primary">
                       {{ item.title }}
                     </div>
-                    <div class="text-apple-gray-600 truncate text-xs">{{ item.snippet }}</div>
+                    <div class="text-ink-secondary dark:text-dark-ink-secondary truncate text-xs">{{ item.snippet }}</div>
                   </div>
-                  <button 
+                  <button
                     type="button"
                     @click.stop="navigateResult(item.url)"
-                    class="text-xs text-apple-gray-500 group-hover:text-apple-red shrink-0 pt-0.5 font-semibold hover:underline"
+                    class="text-xs text-ink-muted dark:text-dark-ink-muted group-hover:text-ink-primary dark:group-hover:text-dark-ink-primary shrink-0 pt-0.5 font-medium"
                   >
                     复盘 →
                   </button>
                 </div>
               </div>
 
-              <!-- 4. Spark 灵感结果 -->
+              <!-- 4. 学科笔记结果 -->
               <div v-if="searchResults.sparks.length" class="space-y-1">
-                <div class="flex items-center justify-between text-xs font-semibold text-apple-gray-500 uppercase tracking-wider px-2">
-                  <span>学科灵感 ({{ searchResults.sparks.length }})</span>
+                <div class="flex items-center justify-between text-xs font-medium text-ink-muted dark:text-dark-ink-muted px-2">
+                  <span>学科笔记 ({{ searchResults.sparks.length }})</span>
                   <button
                     type="button"
                     @click.stop="goToSparksSearch(searchQuery)"
-                    class="text-[11px] text-apple-orange hover:text-amber-700 capitalize font-medium flex items-center gap-0.5 spring-press transition-colors cursor-pointer"
+                    class="text-xs text-accent dark:text-accent-dark hover:underline font-medium flex items-center gap-0.5 cursor-pointer"
                   >
-                    <span>在灵感库中查看全部匹配</span>
+                    <span>查看全部匹配</span>
                     <span>→</span>
                   </button>
                 </div>
-                <div 
-                  v-for="item in searchResults.sparks" 
+                <div
+                  v-for="item in searchResults.sparks"
                   :key="'s-' + item.id"
                   :id="'spotlight-item-' + getFlatIndex('spark', item.id)"
                   @click="navigateResult(item.url)"
                   @mouseenter="activeIndex = getFlatIndex('spark', item.id)"
                   :class="[
                     activeIndex === getFlatIndex('spark', item.id)
-                      ? 'bg-black/[0.06] border-black/[0.08]' 
-                      : 'hover:bg-black/[0.03] border-transparent',
-                    'p-3 rounded-xl border cursor-pointer transition-colors flex items-start justify-between group select-none active:bg-black/[0.08]'
+                      ? 'bg-surface-inset dark:bg-dark-surface-inset'
+                      : 'hover:bg-surface-inset/70 dark:hover:bg-dark-surface-inset/70',
+                    'p-3 rounded-lg cursor-pointer transition-colors flex items-start justify-between group select-none'
                   ]"
                 >
-                  <div class="space-y-1 truncate mr-2">
-                    <div 
-                      class="font-semibold text-sm transition-colors"
-                      :class="activeIndex === getFlatIndex('spark', item.id) ? 'text-apple-orange' : 'text-apple-gray-900 group-hover:text-apple-orange'"
-                    >
-                      {{ item.title }}
+                  <div class="space-y-0.5 truncate mr-2">
+                    <div class="font-medium text-sm text-ink-primary dark:text-dark-ink-primary flex items-center gap-1.5">
+                      <span class="truncate">{{ item.title }}</span>
+                      <span v-if="(item as any).is_readonly" class="px-1.5 py-0.5 rounded bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle text-ink-secondary dark:text-dark-ink-secondary text-xs shrink-0 leading-none">只读</span>
                     </div>
-                    <div class="text-apple-gray-600 truncate text-xs">{{ item.snippet }}</div>
+                    <div class="text-ink-secondary dark:text-dark-ink-secondary truncate text-xs">{{ item.snippet }}</div>
                   </div>
-                  <button 
+                  <button
                     type="button"
                     @click.stop="navigateResult(item.url)"
-                    class="text-xs text-apple-gray-500 group-hover:text-apple-orange shrink-0 pt-0.5 font-semibold hover:underline"
+                    class="text-xs text-ink-muted dark:text-dark-ink-muted group-hover:text-ink-primary dark:group-hover:text-dark-ink-primary shrink-0 pt-0.5 font-medium"
                   >
                     查看 →
                   </button>
@@ -309,14 +306,14 @@
           </div>
 
           <!-- 底部快捷提示栏 -->
-          <div class="px-4 py-2.5 bg-black/[0.02] border-t border-black/[0.06] flex items-center justify-between text-xs text-apple-gray-500 font-medium">
+          <div class="px-4 py-2.5 bg-surface-canvas dark:bg-dark-surface-sidebar border-t border-border-subtle dark:border-dark-border-subtle flex items-center justify-between text-xs text-ink-muted dark:text-dark-ink-muted">
             <span class="flex items-center gap-1.5">
-              <span class="w-1.5 h-1.5 rounded-full bg-apple-green"></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-status-mounted-text dark:bg-dark-status-mounted-text"></span>
               全库秒级索引
             </span>
             <div class="flex items-center gap-4">
-              <span>按 <kbd class="font-mono bg-white px-1.5 py-0.5 rounded border border-black/10 text-apple-gray-700">ESC</kbd> 退出</span>
-              <span>按 <kbd class="font-mono bg-white px-1.5 py-0.5 rounded border border-black/10 text-apple-gray-700">↵</kbd> 直达</span>
+              <span>按 <kbd class="font-mono bg-surface-card dark:bg-dark-surface-card px-1.5 py-0.5 rounded border border-border-subtle dark:border-dark-border-subtle text-ink-secondary dark:text-dark-ink-secondary">ESC</kbd> 退出</span>
+              <span>按 <kbd class="font-mono bg-surface-card dark:bg-dark-surface-card px-1.5 py-0.5 rounded border border-border-subtle dark:border-dark-border-subtle text-ink-secondary dark:text-dark-ink-secondary">↵</kbd> 直达</span>
             </div>
           </div>
         </div>
@@ -344,6 +341,8 @@ const route = useRoute()
 const authStore = useAuthStore()
 const pomodoroStore = usePomodoroStore()
 const isAuthPage = computed(() => route.name === 'login')
+const FULL_BLEED_ROUTE_NAMES = new Set(['cartridges', 'cartridge-share', 'knowledge-tree', 'mindmap'])
+const isFullBleedRoute = computed(() => FULL_BLEED_ROUTE_NAMES.has(String(route.name || '')))
 const sidebarOpen = ref(false)
 const sidebarCollapsed = ref(localStorage.getItem('sidebar_collapsed') === 'true')
 const searchOpen = ref(false)
@@ -376,7 +375,7 @@ const searchResults = reactive<GlobalSearchResults>({
 interface FlatSearchResult {
   key: string
   type: 'question' | 'knowledge_point' | 'mistake' | 'spark'
-  id: number
+  id: string | number
   title: string
   snippet: string
   url: string
@@ -385,24 +384,24 @@ interface FlatSearchResult {
 const flatResults = computed<FlatSearchResult[]>(() => {
   const list: FlatSearchResult[] = []
   for (const q of searchResults.questions) {
-    list.push({ key: 'q-' + q.id, type: 'question', id: q.id, title: q.title, snippet: q.snippet, url: q.url })
+    list.push({ key: 'q-' + String(q.id), type: 'question', id: q.id, title: q.title, snippet: q.snippet, url: q.url })
   }
   for (const kp of searchResults.knowledge_points) {
-    list.push({ key: 'kp-' + kp.id, type: 'knowledge_point', id: kp.id, title: kp.title, snippet: kp.snippet, url: kp.url })
+    list.push({ key: 'kp-' + String(kp.id), type: 'knowledge_point', id: kp.id, title: kp.title, snippet: kp.snippet, url: kp.url })
   }
   for (const m of searchResults.mistakes) {
-    list.push({ key: 'm-' + m.id, type: 'mistake', id: m.id, title: m.title, snippet: m.snippet, url: m.url })
+    list.push({ key: 'm-' + String(m.id), type: 'mistake', id: m.id, title: m.title, snippet: m.snippet, url: m.url })
   }
   for (const s of searchResults.sparks) {
-    list.push({ key: 's-' + s.id, type: 'spark', id: s.id, title: s.title, snippet: s.snippet, url: s.url })
+    list.push({ key: 's-' + String(s.id), type: 'spark', id: s.id, title: s.title, snippet: s.snippet, url: s.url })
   }
   return list
 })
 
 const activeIndex = ref(0)
 
-function getFlatIndex(type: string, id: number): number {
-  return flatResults.value.findIndex(item => item.type === type && item.id === id)
+function getFlatIndex(type: string, id: string | number): number {
+  return flatResults.value.findIndex(item => item.type === type && String(item.id) === String(id))
 }
 
 function selectNext() {

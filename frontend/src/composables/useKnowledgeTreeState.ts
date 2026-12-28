@@ -61,9 +61,9 @@ export function useKnowledgeTreeState(options: UseKnowledgeTreeOptions = {}) {
   const mobileTab = ref<'outline' | 'kps' | 'detail'>('kps')
 
   // 题目内联展开与详情缓存
-  const expandedQuestionIds = ref<Set<number>>(new Set())
-  const questionDetailCache = ref<Map<number, Question>>(new Map())
-  const loadingQuestionDetail = ref<number | null>(null)
+  const expandedQuestionIds = ref<Set<number | string>>(new Set())
+  const questionDetailCache = ref<Map<number | string, Question>>(new Map())
+  const loadingQuestionDetail = ref<number | string | null>(null)
 
   const currentSubjectDisplayName = computed(() => {
     if (selectedSubjectId.value === null) return '全部学科'
@@ -379,7 +379,7 @@ export function useKnowledgeTreeState(options: UseKnowledgeTreeOptions = {}) {
     })
   }
 
-  async function toggleQuestionExpand(questionId: number) {
+  async function toggleQuestionExpand(questionId: number | string) {
     if (expandedQuestionIds.value.has(questionId)) {
       expandedQuestionIds.value.delete(questionId)
       return

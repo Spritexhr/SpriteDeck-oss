@@ -1,55 +1,196 @@
 <template>
-  <div class="max-w-7xl mx-auto space-y-5">
-    <!-- 顶部极简单行工具栏 -->
-    <GlassCard padding="none" class="p-2 sm:p-2.5 flex flex-wrap items-center justify-between gap-2.5">
-      <!-- 整卷刷题态：返回试卷架 + 面包屑 + 同类别卷次快切 -->
-      <template v-if="isPaperMode">
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
+  <div class="max-w-6xl mx-auto space-y-5">
+    <!-- 左对齐页头 + 整卷刷题态右侧工具组 -->
+    <PageHeader
+      :title="
+        isPaperMode
+          ? paperHeadingLabel
+          : isCategoryMode && activeShelfCategory
+            ? activeShelfCategory.category_name
+            : '题库试卷'
+      "
+      :subtitle="
+        !isPaperMode && !isCategoryMode
+          ? '按学科归档个人与卡带试卷，支持按试卷或按题目切换刷题'
+          : ''
+      "
+    >
+      <template v-if="isPaperMode || (isCategoryMode && activeShelfCategory)" #prefix>
+        <!-- 整卷刷题态面包屑 -->
+        <nav v-if="isPaperMode" aria-label="试卷路径" class="flex flex-wrap items-center gap-1.5 text-xs text-ink-secondary dark:text-dark-ink-secondary">
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-black/[0.04] hover:bg-black/[0.07] text-xs sm:text-sm font-semibold text-apple-gray-700 hover:text-apple-gray-900 spring-press transition-colors shrink-0"
+            class="inline-flex items-center gap-1 hover:text-ink-primary dark:hover:text-dark-ink-primary transition-colors"
             @click="backToShelf"
           >
-            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
-            <span>试卷架</span>
+            <ChevronLeft class="w-3.5 h-3.5 shrink-0" :stroke-width="1.5" aria-hidden="true" />
+            <span>题库试卷</span>
           </button>
-
-          <span class="text-black/15 hidden sm:inline">/</span>
-
+          <span class="text-border-strong dark:text-dark-border-strong">/</span>
           <button
             type="button"
-            class="text-xs sm:text-sm font-semibold text-apple-gray-600 hover:text-apple-blue truncate max-w-[200px] sm:max-w-[260px] spring-press transition-colors"
-            title="返回该合集选卷页"
+            class="truncate max-w-[200px] hover:text-ink-primary dark:hover:text-dark-ink-primary transition-colors"
             @click="backToCategory"
           >
             {{ filters.paper_category }}
           </button>
+        </nav>
 
+        <!-- 二级合集选卷态面包屑 -->
+        <nav v-else-if="isCategoryMode && activeShelfCategory" aria-label="合集路径" class="flex flex-wrap items-center gap-1.5 text-xs text-ink-secondary dark:text-dark-ink-secondary">
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 hover:text-ink-primary dark:hover:text-dark-ink-primary transition-colors"
+            @click="backToCategories"
+          >
+            <ChevronLeft class="w-3.5 h-3.5 shrink-0" :stroke-width="1.5" aria-hidden="true" />
+            <span>题库试卷</span>
+          </button>
+          <span class="text-border-strong dark:text-dark-border-strong">/</span>
+          <button
+            type="button"
+            class="truncate max-w-[180px] hover:text-ink-primary dark:hover:text-dark-ink-primary transition-colors"
+            @click="backToSubjectCategories(activeShelfCategory.subject_id)"
+          >
+            {{ stripLeadingEmoji(activeShelfCategory.subject_name) }}
+          </button>
+        </nav>
+      </template>
+
+      <template v-if="isPaperMode && !loading" #badge>
+        <span class="text-xs font-mono tabular-nums text-ink-muted dark:text-dark-ink-muted whitespace-nowrap shrink-0">
+          共 {{ totalCount }} 题
+        </span>
+      </template>
+
+      <!-- 整卷刷题态右侧工具组：切换卷次 + 筛选 + 刷新（与标题同行对齐，避免标题下方重复下拉） -->
+      <template v-if="isPaperMode" #actions>
+        <label
+          v-if="availableSequences.length > 1"
+          class="inline-flex items-center gap-2 text-xs text-ink-secondary dark:text-dark-ink-secondary"
+        >
+          <span class="hidden sm:inline text-ink-muted dark:text-dark-ink-muted whitespace-nowrap">切换卷次</span>
           <select
-            v-if="availableSequences.length > 1"
             :value="filters.paper_sequence"
-            class="apple-select text-xs sm:text-sm font-mono h-9"
-            title="快速切换同类别其他卷次"
+            class="apple-select text-xs font-mono h-9"
+            aria-label="切换卷次"
             @change="onQuickSequenceChange(($event.target as HTMLSelectElement).value)"
           >
             <option
               v-for="paper in availableSequences"
-              :key="paper.id"
+              :key="String(paper.id)"
               :value="paper.sequence"
             >
               {{ sequenceOptionLabel(filters.paper_category, paper.sequence) }} ({{ paper.question_count }}题)
             </option>
           </select>
-          <span v-else class="text-xs sm:text-sm font-mono font-bold text-apple-gray-900">
-            {{ sequenceOptionLabel(filters.paper_category, filters.paper_sequence) }}
-          </span>
+        </label>
+        <QuestionFilterPopover
+          :filters="filters"
+          :available-chapters="availableChapters"
+          :available-types="availableTypes"
+          :has-subject="Boolean(filters.subject)"
+          :active-count="popoverActiveCount"
+          @update-filter="onUpdateFilter"
+          @apply="handleSearch"
+          @reset-popover="resetPopoverFilters"
+        />
+        <button
+          type="button"
+          class="w-9 h-9 inline-flex items-center justify-center rounded-md bg-surface-card dark:bg-dark-surface-card hover:bg-surface-inset dark:hover:bg-dark-surface-inset border border-border-strong dark:border-dark-border-strong text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary transition-colors shrink-0"
+          title="刷新题目数据"
+          aria-label="刷新"
+          @click="refreshData"
+        >
+          <RefreshCw class="w-4 h-4" :class="loading ? 'animate-spin' : ''" :stroke-width="1.5" aria-hidden="true" />
+        </button>
+      </template>
+    </PageHeader>
+
+    <!-- 暖纸单行筛选工具栏（非整卷刷题态） -->
+    <div v-if="!isPaperMode" class="flex flex-wrap items-center justify-between gap-2.5">
+      <!-- 左侧：同科合集快切或学科分段 -->
+      <div v-if="isCategoryMode && activeShelfCategory" class="flex flex-wrap items-center gap-2 min-w-0">
+        <select
+          v-if="siblingShelfCategories.length > 1"
+          :value="activeShelfCategory.category_name"
+          class="apple-select text-xs h-9"
+          aria-label="切换同科合集"
+          @change="onQuickCategoryChange(($event.target as HTMLSelectElement).value)"
+        >
+          <option
+            v-for="cat in siblingShelfCategories"
+            :key="cat.category_name"
+            :value="cat.category_name"
+          >
+            {{ cat.category_name }} ({{ cat.papers.length }}套)
+          </option>
+        </select>
+      </div>
+
+      <div
+        v-else
+        class="apple-segmented-container overflow-x-auto no-scrollbar max-w-full min-w-0"
+        role="tablist"
+        aria-label="学科筛选"
+      >
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="String(filters.subject) === ''"
+          class="apple-segmented-btn"
+          :class="String(filters.subject) === '' ? 'apple-segmented-btn-active' : ''"
+          @click="selectSubject('')"
+        >
+          全部
+        </button>
+        <button
+          v-for="s in subjectsList"
+          :key="String(s.id)"
+          type="button"
+          role="tab"
+          :aria-selected="String(filters.subject) === String(s.id)"
+          class="apple-segmented-btn"
+          :class="String(filters.subject) === String(s.id) ? 'apple-segmented-btn-active' : ''"
+          @click="selectSubject(String(s.id))"
+        >
+          {{ stripLeadingEmoji(s.name) }}
+        </button>
+      </div>
+
+      <!-- 右侧：浏览模式切换 + 计数 + 筛选 + 刷新 -->
+      <div class="flex items-center gap-2 ml-auto shrink-0">
+        <div
+          v-if="!isPaperMode"
+          class="apple-segmented-container shrink-0"
+          role="tablist"
+          aria-label="浏览模式"
+        >
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="viewMode === 'shelf'"
+            class="apple-segmented-btn"
+            :class="viewMode === 'shelf' ? 'apple-segmented-btn-active' : ''"
+            @click="switchViewMode('shelf')"
+          >
+            按试卷
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="viewMode === 'questions'"
+            class="apple-segmented-btn"
+            :class="viewMode === 'questions' ? 'apple-segmented-btn-active' : ''"
+            @click="switchViewMode('questions')"
+          >
+            按题目
+          </button>
         </div>
 
-        <div class="flex items-center gap-2 ml-auto shrink-0">
-          <span v-if="!loading" class="text-xs text-apple-gray-500 font-mono whitespace-nowrap hidden sm:inline">
-            共 {{ totalCount }} 题
+        <template v-if="showQuestionsStream">
+          <span v-if="!isPaperMode && !loading" class="text-xs text-ink-secondary dark:text-dark-ink-secondary font-mono tabular-nums whitespace-nowrap hidden md:inline">
+            {{ totalCount }} 题
           </span>
           <QuestionFilterPopover
             :filters="filters"
@@ -63,195 +204,40 @@
           />
           <button
             type="button"
-            class="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-white/80 hover:bg-white border border-black/[0.08] text-apple-gray-600 hover:text-apple-gray-900 spring-press transition-all shrink-0"
+            class="w-9 h-9 inline-flex items-center justify-center rounded-md bg-surface-card dark:bg-dark-surface-card hover:bg-surface-inset dark:hover:bg-dark-surface-inset border border-border-strong dark:border-dark-border-strong text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary transition-colors shrink-0"
             title="刷新题目数据"
             aria-label="刷新"
             @click="refreshData"
           >
-            <svg class="w-4 h-4" :class="loading ? 'animate-spin' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
+            <RefreshCw class="w-4 h-4" :class="loading ? 'animate-spin' : ''" :stroke-width="1.5" aria-hidden="true" />
           </button>
-        </div>
-      </template>
+        </template>
+      </div>
+    </div>
 
-      <!-- 二级合集选卷态：返回试卷架 + 学科 + 同科合集快切 -->
-      <template v-else-if="isCategoryMode && activeShelfCategory">
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <button
-            type="button"
-            class="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-black/[0.04] hover:bg-black/[0.07] text-xs sm:text-sm font-semibold text-apple-gray-700 hover:text-apple-gray-900 spring-press transition-colors shrink-0"
-            @click="backToCategories"
-          >
-            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
-            <span>试卷架</span>
-          </button>
-
-          <span class="text-black/15 hidden sm:inline">/</span>
-
-          <button
-            type="button"
-            class="text-xs sm:text-sm font-semibold text-apple-gray-600 hover:text-apple-blue truncate max-w-[160px] sm:max-w-[220px] spring-press transition-colors"
-            title="查看该学科下的全部合集"
-            @click="backToSubjectCategories(activeShelfCategory.subject_id)"
-          >
-            {{ activeShelfCategory.subject_name }}
-          </button>
-
-          <span class="text-black/15 hidden sm:inline">/</span>
-
-          <select
-            v-if="siblingShelfCategories.length > 1"
-            :value="activeShelfCategory.category_name"
-            class="apple-select text-xs sm:text-sm font-semibold h-9"
-            title="快速切换同科其他合集"
-            @change="onQuickCategoryChange(($event.target as HTMLSelectElement).value)"
-          >
-            <option
-              v-for="cat in siblingShelfCategories"
-              :key="cat.category_name"
-              :value="cat.category_name"
-            >
-              {{ cat.category_name }} ({{ cat.papers.length }}套)
-            </option>
-          </select>
-          <span v-else class="text-xs sm:text-sm font-bold text-apple-gray-900 truncate max-w-[200px] sm:max-w-[280px]">
-            {{ activeShelfCategory.category_name }}
-          </span>
-        </div>
-
-        <div class="flex items-center gap-2 ml-auto shrink-0">
-          <div class="apple-segmented-container shrink-0" role="tablist" aria-label="浏览模式">
-            <button
-              type="button"
-              role="tab"
-              :aria-selected="viewMode === 'shelf'"
-              class="apple-segmented-btn shrink-0"
-              :class="viewMode === 'shelf' ? 'apple-segmented-btn-active' : ''"
-              @click="switchViewMode('shelf')"
-            >
-              按试卷
-            </button>
-            <button
-              type="button"
-              role="tab"
-              :aria-selected="viewMode === 'questions'"
-              class="apple-segmented-btn shrink-0"
-              :class="viewMode === 'questions' ? 'apple-segmented-btn-active' : ''"
-              @click="switchViewMode('questions')"
-            >
-              按题目
-            </button>
-          </div>
-        </div>
-      </template>
-
-      <!-- 一级合集总览 / 按题目检索态 -->
-      <template v-else>
-        <div class="apple-segmented-container overflow-x-auto no-scrollbar max-w-full min-w-0">
-          <button
-            type="button"
-            class="apple-segmented-btn shrink-0"
-            :class="String(filters.subject) === '' ? 'apple-segmented-btn-active' : ''"
-            @click="selectSubject('')"
-          >
-            全部
-          </button>
-          <button
-            v-for="s in subjectsList"
-            :key="s.id"
-            type="button"
-            class="apple-segmented-btn shrink-0"
-            :class="String(filters.subject) === String(s.id) ? 'apple-segmented-btn-active' : ''"
-            @click="selectSubject(String(s.id))"
-          >
-            {{ s.name }}
-          </button>
-        </div>
-
-        <div class="flex items-center gap-2 ml-auto shrink-0">
-          <!-- 按试卷 / 按题目双态切换 -->
-          <div class="apple-segmented-container shrink-0" role="tablist" aria-label="浏览模式">
-            <button
-              type="button"
-              role="tab"
-              :aria-selected="viewMode === 'shelf'"
-              class="apple-segmented-btn shrink-0"
-              :class="viewMode === 'shelf' ? 'apple-segmented-btn-active' : ''"
-              @click="switchViewMode('shelf')"
-            >
-              按试卷
-            </button>
-            <button
-              type="button"
-              role="tab"
-              :aria-selected="viewMode === 'questions'"
-              class="apple-segmented-btn shrink-0"
-              :class="viewMode === 'questions' ? 'apple-segmented-btn-active' : ''"
-              @click="switchViewMode('questions')"
-            >
-              按题目
-            </button>
-          </div>
-
-          <template v-if="viewMode === 'questions'">
-            <span v-if="!loading" class="text-xs text-apple-gray-500 font-mono whitespace-nowrap hidden md:inline">
-              {{ totalCount }} 题
-            </span>
-            <QuestionFilterPopover
-              :filters="filters"
-              :available-chapters="availableChapters"
-              :available-types="availableTypes"
-              :has-subject="Boolean(filters.subject)"
-              :active-count="popoverActiveCount"
-              @update-filter="onUpdateFilter"
-              @apply="handleSearch"
-              @reset-popover="resetPopoverFilters"
-            />
-            <button
-              type="button"
-              class="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-white/80 hover:bg-white border border-black/[0.08] text-apple-gray-600 hover:text-apple-gray-900 spring-press transition-all shrink-0"
-              title="刷新题目数据"
-              aria-label="刷新"
-              @click="refreshData"
-            >
-              <svg class="w-4 h-4" :class="loading ? 'animate-spin' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-            </button>
-          </template>
-        </div>
-      </template>
-    </GlassCard>
-
-    <!-- 已激活条件芯片条（仅按题目或整卷下有额外筛选时显示） -->
-    <div
-      v-if="showQuestionsStream && activeChips.length > 0"
-      class="flex flex-wrap items-center gap-2 px-0.5"
-    >
+    <!-- 已激活条件芯片条 -->
+    <div v-if="showQuestionsStream && activeChips.length > 0" class="flex flex-wrap items-center gap-2">
       <button
         v-for="chip in activeChips"
         :key="chip.key"
         type="button"
-        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-apple-blue/10 hover:bg-apple-blue/15 text-apple-blue text-xs font-medium border border-apple-blue/20 spring-press transition-colors"
+        class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md bg-surface-inset dark:bg-dark-surface-inset border border-border-subtle dark:border-dark-border-subtle text-ink-primary dark:text-dark-ink-primary text-xs font-medium hover:border-border-strong dark:hover:border-dark-border-strong transition-colors"
         :title="`移除筛选：${chip.label}`"
         @click="chip.clear()"
       >
         <span>{{ chip.label }}</span>
-        <span class="opacity-70 font-bold leading-none">×</span>
+        <X class="w-3 h-3 text-ink-muted dark:text-dark-ink-muted shrink-0" :stroke-width="1.75" aria-hidden="true" />
       </button>
       <button
         type="button"
-        class="text-xs font-semibold text-apple-gray-500 hover:text-apple-gray-800 px-1.5 py-1 spring-press transition-colors"
+        class="text-xs font-medium text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary px-1.5 py-1 transition-colors"
         @click="resetPopoverAndSearch"
       >
         清空筛选
       </button>
     </div>
 
-    <!-- 视图 1：试卷架（两级钻取：合集 → 卷次） -->
+    <!-- 视图 1：试卷架 -->
     <PaperShelfView
       v-if="!showQuestionsStream"
       :sections="shelfSections"
@@ -261,41 +247,75 @@
       @select-category="openCategory"
       @select-paper="openPaper"
       @switch-to-questions="switchViewMode('questions')"
+      @go-cartridges="goToCartridges"
     />
 
-    <!-- 视图 2：整卷 / 按题目列表流 -->
+    <!-- 视图 2：Claude 暖纸独立卡片流 -->
     <template v-else>
-      <div v-if="loading" class="space-y-4">
-        <div v-for="i in 5" :key="i" class="h-36 rounded-2xl glass-card animate-pulse"></div>
+      <div v-if="loading" class="space-y-3.5">
+        <div
+          v-for="i in 4"
+          :key="i"
+          class="bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle rounded-xl p-5 sm:p-6 space-y-3 animate-pulse"
+        >
+          <div class="h-4 w-48 rounded bg-surface-inset dark:bg-dark-surface-inset"></div>
+          <div class="h-4 w-full max-w-2xl rounded bg-surface-inset dark:bg-dark-surface-inset"></div>
+          <div class="h-4 w-3/4 rounded bg-surface-inset dark:bg-dark-surface-inset"></div>
+        </div>
       </div>
 
-      <EmptyState
+      <div
         v-else-if="questions.length === 0"
-        icon="🔍"
-        title="未找到符合条件的题目"
-        description="尝试调整搜索词或清空筛选条件"
+        class="bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle rounded-xl px-6 py-12 text-center space-y-4"
       >
-        <template #action>
-          <AppButton variant="secondary" size="sm" @click="resetFilters">
+        <div class="w-10 h-10 mx-auto rounded-lg bg-surface-inset dark:bg-dark-surface-inset flex items-center justify-center text-ink-secondary dark:text-dark-ink-secondary">
+          <Search class="w-5 h-5" :stroke-width="1.5" aria-hidden="true" />
+        </div>
+        <div class="space-y-1">
+          <h2 class="font-serif text-lg font-medium text-ink-primary dark:text-dark-ink-primary">
+            {{ hasActiveFilters ? '未找到符合条件的题目' : '题库还是空的' }}
+          </h2>
+          <p class="text-xs text-ink-secondary dark:text-dark-ink-secondary">
+            {{ hasActiveFilters ? '尝试调整搜索词或清空筛选条件。' : '前往卡带中心装入题库卡带，或通过 AI MCP 同步题目数据。' }}
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <button
+            v-if="hasActiveFilters"
+            type="button"
+            class="h-8 px-3 rounded-lg border border-border-strong dark:border-dark-border-strong bg-surface-card dark:bg-dark-surface-card hover:bg-surface-inset dark:hover:bg-dark-surface-inset text-xs font-medium text-ink-primary dark:text-dark-ink-primary transition-colors"
+            @click="resetFilters"
+          >
             清空筛选条件
-          </AppButton>
-        </template>
-      </EmptyState>
+          </button>
+          <button
+            type="button"
+            class="h-8 px-3 rounded-lg border border-border-strong dark:border-dark-border-strong bg-surface-card dark:bg-dark-surface-card hover:bg-surface-inset dark:hover:bg-dark-surface-inset text-xs font-medium text-ink-primary dark:text-dark-ink-primary transition-colors"
+            @click="goToCartridges"
+          >
+            前往卡带中心
+          </button>
+        </div>
+      </div>
 
-      <div v-else class="space-y-4">
+      <section
+        v-else
+        aria-label="题目列表"
+        class="space-y-3.5"
+      >
         <QuestionListCard
           v-for="q in questions"
-          :key="q.id"
+          :key="String((q as any).ref_id || q.id)"
           :question="q"
-          :highlighted="highlightedCardId === q.id"
-          :answer-expanded="Boolean(expandedAnswers[q.id])"
+          :highlighted="String(highlightedCardId ?? '') === String((q as any).ref_id || q.id)"
+          :answer-expanded="Boolean(expandedAnswers[String((q as any).ref_id || q.id)])"
+          :in-paper-mode="isPaperMode"
           @navigate-detail="navigateToDetail"
           @toggle-answer="toggleAnswerPreview"
           @preview-image="(url, title) => lightbox.open(url, title)"
         />
-      </div>
+      </section>
 
-      <!-- 分页导航 -->
       <PaginationBar
         :page="currentPage"
         :total-pages="totalPages"
@@ -312,42 +332,37 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
+import { ChevronLeft, RefreshCw, Search, X } from 'lucide-vue-next'
 import { api } from '@/api/client'
 import { useQuestionsStore, type QuestionFilters } from '@/stores/questions'
+import { useCartridgesStore } from '@/stores/cartridges'
+import { compareSequence, sequenceOptionLabel } from '@/utils/paper'
+import { stripLeadingEmoji } from '@/utils/choiceCheck'
 import {
-  compareSequence,
-  findShelfCategory,
-  groupPapersForShelf,
-  sequenceOptionLabel,
-  type ShelfCategoryGroup,
-  type ShelfPaperItem,
-} from '@/utils/paper'
+  ORDER_LABELS,
+  findShelfCategoryCompat,
+  groupPapersCompat,
+  type CompatShelfCategoryGroup,
+  type CompatShelfPaperItem,
+} from '@/utils/questionShelfCompat'
 import { useImageLightbox } from '@/composables/useImageLightbox'
-import GlassCard from '@/components/common/GlassCard.vue'
-import EmptyState from '@/components/common/EmptyState.vue'
-import AppButton from '@/components/common/AppButton.vue'
+import PageHeader from '@/components/common/PageHeader.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import ImageLightbox from '@/components/common/ImageLightbox.vue'
 import PaperShelfView from '@/components/questions/PaperShelfView.vue'
 import QuestionFilterPopover from '@/components/questions/QuestionFilterPopover.vue'
 import QuestionListCard from '@/components/questions/QuestionListCard.vue'
 
-const ORDER_LABELS: Record<string, string> = {
-  '-year': '版本年由新到旧',
-  year_asc: '版本年由早到晚',
-  difficulty_desc: '难度由高到低',
-  difficulty_asc: '难度由低到高',
-}
-
 const route = useRoute()
 const router = useRouter()
 const store = useQuestionsStore()
+const cartridgesStore = useCartridgesStore()
 const lightbox = useImageLightbox()
 
 const metaLoading = ref(!store.isMetaLoaded)
 const loading = ref(true)
-const highlightedCardId = ref<number | null>(null)
-const expandedAnswers = reactive<Record<number, boolean>>({})
+const highlightedCardId = ref<string | number | null>(null)
+const expandedAnswers = reactive<Record<string, boolean>>({})
 const shelfReturnSubject = ref<string | null>(null)
 let isSyncingUrl = false
 
@@ -369,48 +384,60 @@ const papersList = computed(() => store.papersList)
 const typesList = computed(() => store.typesList)
 
 const isPaperMode = computed(() =>
-  Boolean(filters.subject && filters.paper_category && filters.paper_sequence),
+  Boolean(filters.subject && filters.paper_category && filters.paper_sequence)
 )
 
-const showQuestionsStream = computed(() =>
-  isPaperMode.value || viewMode.value === 'questions',
+const paperHeadingLabel = computed(() => {
+  const seq = sequenceOptionLabel(filters.paper_category, filters.paper_sequence)
+  const cat = String(filters.paper_category || '').trim()
+  if (!cat) return seq
+  if (!seq) return cat
+  return `${cat} · ${seq}`
+})
+
+const showQuestionsStream = computed(() => isPaperMode.value || viewMode.value === 'questions')
+
+const hasActiveFilters = computed(() =>
+  Boolean(
+    filters.search.trim() ||
+      filters.subject ||
+      filters.chapter ||
+      filters.paper_category ||
+      filters.type ||
+      filters.difficulty ||
+      filters.has_raw_image ||
+      filters.has_diagram
+  )
 )
 
-const allShelfSections = computed(() =>
-  groupPapersForShelf(papersList.value, subjectsList.value, ''),
-)
-
-const shelfSections = computed(() =>
-  groupPapersForShelf(papersList.value, subjectsList.value, filters.subject),
-)
+const allShelfSections = computed(() => groupPapersCompat(papersList.value, subjectsList.value, ''))
+const shelfSections = computed(() => groupPapersCompat(papersList.value, subjectsList.value, filters.subject))
 
 const activeShelfCategory = computed(() => {
   if (showQuestionsStream.value || !filters.paper_category) return null
-  return findShelfCategory(allShelfSections.value, filters.subject, filters.paper_category)
+  return findShelfCategoryCompat(allShelfSections.value, filters.subject, filters.paper_category)
 })
 
-const isCategoryMode = computed(() =>
-  !showQuestionsStream.value && Boolean(activeShelfCategory.value),
-)
+const isCategoryMode = computed(() => !showQuestionsStream.value && Boolean(activeShelfCategory.value))
 
 const siblingShelfCategories = computed(() => {
   if (!activeShelfCategory.value) return []
   return (
-    allShelfSections.value.find(s => s.subject_id === activeShelfCategory.value!.subject_id)
+    allShelfSections.value.find(s => String(s.subject_id) === String(activeShelfCategory.value!.subject_id))
       ?.categories || []
   )
 })
 
 const availableChapters = computed(() => {
   if (!filters.subject) return allChaptersList.value
-  const subId = Number(filters.subject)
-  return allChaptersList.value.filter(c => c.subject_id === subId)
+  const subKey = String(filters.subject)
+  return allChaptersList.value.filter(c => String(c.subject_id) === subKey)
 })
 
 const subjectPapers = computed(() => {
   if (!filters.subject) return []
-  const subjectId = Number(filters.subject)
-  return papersList.value.filter(paper => paper.subject_id === subjectId)
+  const subKey = String(filters.subject)
+  return papersList.value.filter(paper => String(paper.subject_id) === subKey)
 })
 
 const availableSequences = computed(() => {
@@ -433,8 +460,8 @@ const availableTypes = computed(() => {
     }
     return Array.from(map.values())
   }
-  const subId = Number(filters.subject)
-  return typesList.value.filter(t => t.subject_id === subId)
+  const subKey = String(filters.subject)
+  return typesList.value.filter(t => String(t.subject_id) === subKey)
 })
 
 const popoverActiveCount = computed(() => {
@@ -451,98 +478,44 @@ const popoverActiveCount = computed(() => {
 const activeChips = computed(() => {
   const chips: Array<{ key: string; label: string; clear: () => void }> = []
   if (!isPaperMode.value && filters.paper_category) {
-    chips.push({
-      key: 'paper_category',
-      label: `合集: ${filters.paper_category}`,
-      clear: () => {
-        filters.paper_category = ''
-        handleSearch()
-      },
-    })
+    chips.push({ key: 'paper_category', label: `合集: ${filters.paper_category}`, clear: () => { filters.paper_category = ''; handleSearch() } })
   }
   if (filters.search && filters.search.trim()) {
-    chips.push({
-      key: 'search',
-      label: `搜索: "${filters.search.trim()}"`,
-      clear: () => {
-        filters.search = ''
-        handleSearch()
-      },
-    })
+    chips.push({ key: 'search', label: `搜索: "${filters.search.trim()}"`, clear: () => { filters.search = ''; handleSearch() } })
   }
   if (filters.chapter) {
     const ch = availableChapters.value.find(c => String(c.id) === String(filters.chapter))
-    chips.push({
-      key: 'chapter',
-      label: `章节: ${ch ? ch.name : filters.chapter}`,
-      clear: () => {
-        filters.chapter = ''
-        handleSearch()
-      },
-    })
+    chips.push({ key: 'chapter', label: `章节: ${ch ? ch.name : filters.chapter}`, clear: () => { filters.chapter = ''; handleSearch() } })
   }
   if (filters.type) {
     const t = availableTypes.value.find(item => item.code === filters.type)
-    chips.push({
-      key: 'type',
-      label: `题型: ${t ? t.name : filters.type}`,
-      clear: () => {
-        filters.type = ''
-        handleSearch()
-      },
-    })
+    chips.push({ key: 'type', label: `题型: ${t ? t.name : filters.type}`, clear: () => { filters.type = ''; handleSearch() } })
   }
   if (filters.difficulty) {
-    chips.push({
-      key: 'difficulty',
-      label: `难度: ${filters.difficulty}星`,
-      clear: () => {
-        filters.difficulty = ''
-        handleSearch()
-      },
-    })
+    chips.push({ key: 'difficulty', label: `难度: ${filters.difficulty} 星`, clear: () => { filters.difficulty = ''; handleSearch() } })
   }
   if (filters.order && filters.order !== '-year') {
-    chips.push({
-      key: 'order',
-      label: `排序: ${ORDER_LABELS[filters.order] || filters.order}`,
-      clear: () => {
-        filters.order = '-year'
-        handleSearch()
-      },
-    })
+    chips.push({ key: 'order', label: `排序: ${ORDER_LABELS[filters.order] || filters.order}`, clear: () => { filters.order = '-year'; handleSearch() } })
   }
   if (filters.has_raw_image) {
-    chips.push({
-      key: 'has_raw_image',
-      label: '仅看原卷切片',
-      clear: () => {
-        filters.has_raw_image = false
-        handleSearch()
-      },
-    })
+    chips.push({ key: 'has_raw_image', label: '仅看原卷切片', clear: () => { filters.has_raw_image = false; handleSearch() } })
   }
   if (filters.has_diagram) {
-    chips.push({
-      key: 'has_diagram',
-      label: '含示意图/流程图',
-      clear: () => {
-        filters.has_diagram = false
-        handleSearch()
-      },
-    })
+    chips.push({ key: 'has_diagram', label: '含示意图/流程图', clear: () => { filters.has_diagram = false; handleSearch() } })
   }
   return chips
 })
 
-function toggleAnswerPreview(id: number) {
-  expandedAnswers[id] = !expandedAnswers[id]
+function goToCartridges() {
+  router.push('/cartridges')
+}
+
+function toggleAnswerPreview(refId: string) {
+  expandedAnswers[refId] = !expandedAnswers[refId]
 }
 
 function clearExpandedAnswers() {
-  for (const key of Object.keys(expandedAnswers)) {
-    delete expandedAnswers[Number(key)]
-  }
+  for (const key of Object.keys(expandedAnswers)) delete expandedAnswers[key]
 }
 
 function onUpdateFilter(patch: Partial<QuestionFilters>) {
@@ -559,16 +532,16 @@ function saveScrollPosition() {
   if (container) store.setScrollPosition(container.scrollTop)
 }
 
-function navigateToDetail(questionId: number) {
+function navigateToDetail(refId: string | number) {
   saveScrollPosition()
-  store.setLastViewedId(questionId)
+  store.setLastViewedId(refId)
   const detailQuery: Record<string, any> = {}
   if (route.query.from) detailQuery.from = route.query.from
   if (route.query.subject) detailQuery.subject = route.query.subject
   if (route.query.chapter) detailQuery.chapter = route.query.chapter
   if (route.query.kp) detailQuery.kp = route.query.kp
   router.push({
-    path: `/questions/${questionId}`,
+    path: `/questions/${refId}`,
     query: Object.keys(detailQuery).length > 0 ? detailQuery : undefined,
   })
 }
@@ -579,15 +552,8 @@ onBeforeRouteLeave(() => {
 
 function hasQuestionLevelQuery(q: Record<string, any>): boolean {
   return Boolean(
-    q.paper_sequence ||
-    q.search ||
-    q.chapter ||
-    q.type ||
-    q.difficulty ||
-    q.has_raw_image ||
-    q.has_diagram ||
-    q.page ||
-    q.mode === 'questions',
+    q.paper_sequence || q.search || q.chapter || q.type || q.difficulty ||
+    q.has_raw_image || q.has_diagram || q.page || q.mode === 'questions'
   )
 }
 
@@ -650,14 +616,12 @@ function loadFiltersFromRouteQuery(): boolean {
 function restoreScrollPosition() {
   const targetScroll = store.scrollTop
   const lastId = store.lastViewedQuestionId
-
   if (lastId) {
     highlightedCardId.value = lastId
     setTimeout(() => {
       if (highlightedCardId.value === lastId) highlightedCardId.value = null
     }, 2500)
   }
-
   if (targetScroll <= 0 && !lastId) return
 
   const applyScroll = () => {
@@ -675,21 +639,27 @@ function restoreScrollPosition() {
       }
     }
   }
-
   nextTick(applyScroll)
   setTimeout(applyScroll, 80)
   setTimeout(applyScroll, 280)
 }
 
-async function fetchMeta() {
-  if (store.isMetaLoaded) {
+async function fetchMeta(force = false) {
+  if (!force && store.isMetaLoaded) {
     metaLoading.value = false
     return
   }
   try {
     metaLoading.value = true
-    const meta = await api.getMeta()
+    const meta = await api.getMeta(cartridgesStore.scopeQueryParams)
     store.setMetaData(meta)
+    if (filters.subject && !meta.subjects.some(s => String(s.id) === String(filters.subject))) {
+      filters.subject = ''
+      filters.chapter = ''
+      filters.paper_category = ''
+      filters.paper_sequence = ''
+      store.persistState()
+    }
   } catch (e) {
     console.error('Failed to load filter metadata:', e)
   } finally {
@@ -701,7 +671,11 @@ async function fetchQuestions(page = 1, scrollToTop = false) {
   try {
     loading.value = true
     currentPage.value = page
-    const params: Record<string, any> = { page, page_size: 10 }
+    const params: Record<string, any> = {
+      page,
+      page_size: 10,
+      ...(cartridgesStore.scopeQueryParams || {}),
+    }
     if (filters.search.trim()) params.search = filters.search.trim()
     if (filters.subject) params.subject = filters.subject
     if (filters.chapter) params.chapter = filters.chapter
@@ -715,11 +689,7 @@ async function fetchQuestions(page = 1, scrollToTop = false) {
 
     const res = await api.getQuestions(params)
     store.setQuestionsData(res)
-
-    if (scrollToTop) {
-      const container = getMainContainer()
-      if (container) container.scrollTo({ top: 0, behavior: 'smooth' })
-    }
+    if (scrollToTop) getMainContainer()?.scrollTo({ top: 0, behavior: 'smooth' })
   } catch (e) {
     console.error('Failed to load questions:', e)
   } finally {
@@ -738,7 +708,8 @@ function handleSearch() {
 }
 
 function refreshData() {
-  fetchQuestions(currentPage.value, false)
+  void fetchMeta(true)
+  if (showQuestionsStream.value) void fetchQuestions(currentPage.value, false)
 }
 
 function selectSubject(subjectId: string) {
@@ -747,15 +718,10 @@ function selectSubject(subjectId: string) {
   filters.chapter = ''
   filters.paper_category = ''
   filters.paper_sequence = ''
-  if (filters.type && !availableTypes.value.some(t => t.code === filters.type)) {
-    filters.type = ''
-  }
+  if (filters.type && !availableTypes.value.some(t => t.code === filters.type)) filters.type = ''
   store.persistState()
-  if (showQuestionsStream.value) {
-    handleSearch()
-  } else {
-    syncUrlQuery()
-  }
+  if (showQuestionsStream.value) handleSearch()
+  else syncUrlQuery()
 }
 
 function clearQuestionLevelFilters() {
@@ -787,7 +753,7 @@ function switchViewMode(mode: 'shelf' | 'questions') {
   fetchQuestions(1, true)
 }
 
-function openCategory(category: ShelfCategoryGroup) {
+function openCategory(category: CompatShelfCategoryGroup) {
   if (!isCategoryMode.value && !isPaperMode.value && shelfReturnSubject.value === null) {
     shelfReturnSubject.value = String(filters.subject || '')
   }
@@ -803,8 +769,7 @@ function openCategory(category: ShelfCategoryGroup) {
   store.setLastViewedId(null)
   loading.value = false
   syncUrlQuery('push')
-  const container = getMainContainer()
-  if (container) container.scrollTo({ top: 0, behavior: 'smooth' })
+  getMainContainer()?.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 function onQuickCategoryChange(nextCategoryName: string) {
@@ -814,8 +779,7 @@ function onQuickCategoryChange(nextCategoryName: string) {
   store.setViewMode('shelf')
   store.persistState()
   syncUrlQuery('replace')
-  const container = getMainContainer()
-  if (container) container.scrollTo({ top: 0, behavior: 'smooth' })
+  getMainContainer()?.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 function backToCategories() {
@@ -834,7 +798,7 @@ function backToCategories() {
   syncUrlQuery('replace')
 }
 
-function backToSubjectCategories(subjectId: number) {
+function backToSubjectCategories(subjectId: number | string) {
   clearExpandedAnswers()
   clearQuestionLevelFilters()
   filters.subject = String(subjectId)
@@ -863,7 +827,7 @@ function backToCategory() {
   syncUrlQuery('replace')
 }
 
-function openPaper(paper: ShelfPaperItem) {
+function openPaper(paper: CompatShelfPaperItem) {
   clearExpandedAnswers()
   clearQuestionLevelFilters()
   filters.subject = String(paper.subject_id)
@@ -934,10 +898,19 @@ function changePage(p: number) {
   fetchQuestions(p, true)
 }
 
-// 响应从 Spotlight 等全局入口带新 query 再次跳入 /questions 的场景，以及浏览器后退/前进
+watch(
+  () => cartridgesStore.revision,
+  async () => {
+    clearExpandedAnswers()
+    store.clearCache({ keepFilters: true })
+    await fetchMeta(true)
+    if (showQuestionsStream.value) await fetchQuestions(1, false)
+  }
+)
+
 watch(
   () => route.query,
-  (q) => {
+  q => {
     if (isSyncingUrl || route.name !== 'questions') return
     if (!hasQuestionLevelQuery(q)) {
       filters.subject = q.subject !== undefined ? String(q.subject) : ''
@@ -962,12 +935,11 @@ watch(
     store.setViewMode('questions')
     store.persistState()
     fetchQuestions(Number.isFinite(page) && page > 0 ? page : 1, true)
-  },
+  }
 )
 
 onMounted(async () => {
   await fetchMeta()
-
   const qLevel = hasQuestionLevelQuery(route.query)
   const hasQuery = loadFiltersFromRouteQuery()
 

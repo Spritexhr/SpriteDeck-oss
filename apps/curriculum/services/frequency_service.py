@@ -15,10 +15,10 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-def calculate_knowledge_point_frequency(kp_or_id):
+def calculate_knowledge_point_frequency(kp_or_id, owner=None):
     """
     单个考点真题考查频次反推计算：
-    - 统计关联该考点的独立真题数量
+    - 统计关联该考点的独立真题数量（可按 owner 过滤私有隔离）
     """
     from apps.curriculum.models import KnowledgePoint
     from apps.questions.models import ExamQuestion
@@ -28,10 +28,13 @@ def calculate_knowledge_point_frequency(kp_or_id):
     else:
         kp_id = int(kp_or_id)
 
-    return ExamQuestion.objects.filter(knowledge_points__id=kp_id, is_active=True).distinct().count()
+    qs = ExamQuestion.objects.filter(knowledge_points__id=kp_id, is_active=True)
+    if owner is not None:
+        qs = qs.filter(owner=owner)
+    return qs.distinct().count()
 
 
-def get_knowledge_point_exam_stats(kp_or_id):
+def get_knowledge_point_exam_stats(kp_or_id, owner=None):
     """
     获取单个考点深度真题考查画像（从真题反推）：
     - frequency: 真实考查次数
@@ -48,7 +51,10 @@ def get_knowledge_point_exam_stats(kp_or_id):
     else:
         kp_id = int(kp_or_id)
 
-    qs = ExamQuestion.objects.filter(knowledge_points__id=kp_id, is_active=True).distinct()
+    qs = ExamQuestion.objects.filter(knowledge_points__id=kp_id, is_active=True)
+    if owner is not None:
+        qs = qs.filter(owner=owner)
+    qs = qs.distinct()
     count = qs.count()
 
     if not count:
@@ -75,10 +81,10 @@ def get_knowledge_point_exam_stats(kp_or_id):
     }
 
 
-def sync_all_knowledge_point_frequencies(subject=None, chapter=None):
+def sync_all_knowledge_point_frequencies(subject=None, chapter=None, owner=None):
     """
     批量从真题库反向推算并同步所有考点的 frequency 字段：
-    - 支持按科目 (Subject) 或章节 (Chapter) 过滤；
+    - 支持按科目 (Subject)、章节 (Chapter) 或所属用户 (owner) 过滤；
     - 使用字典快速聚合所有真题关联的主考题，避免 N+1 查询，极速完成；
     - 仅对有数值差异的考点进行 bulk_update；
     - 返回统计结果字典。
@@ -87,6 +93,8 @@ def sync_all_knowledge_point_frequencies(subject=None, chapter=None):
     from apps.questions.models import ExamQuestion
 
     kp_qs = KnowledgePoint.objects.all()
+    if owner is not None:
+        kp_qs = kp_qs.filter(chapter__subject__owner=owner)
     if subject:
         kp_qs = kp_qs.filter(chapter__subject=subject)
     if chapter:
@@ -96,9 +104,12 @@ def sync_all_knowledge_point_frequencies(subject=None, chapter=None):
     kp_to_questions = defaultdict(set)
 
     # 扫描所有真题与考点的关联
-    through_records = ExamQuestion.knowledge_points.through.objects.filter(
+    through_qs = ExamQuestion.knowledge_points.through.objects.filter(
         examquestion__is_active=True
-    ).values_list("knowledgepoint_id", "examquestion_id")
+    )
+    if owner is not None:
+        through_qs = through_qs.filter(examquestion__owner=owner)
+    through_records = through_qs.values_list("knowledgepoint_id", "examquestion_id")
     for kp_id, q_id in through_records:
         kp_to_questions[kp_id].add(q_id)
 

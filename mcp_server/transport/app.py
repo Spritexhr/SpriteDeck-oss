@@ -12,6 +12,7 @@ from mcp.server.streamable_http_manager import StreamableHTTPSessionManager, Str
 
 from contextlib import asynccontextmanager
 from mcp_server.auth import auth_manager, current_auth_token
+from mcp_server.lecture_export import serve_lecture_export
 from mcp_server.media_upload import handle_direct_upload, handle_ticket_upload, serve_upload_page
 from mcp_server.transport.middleware import MCPAuthASGIApp
 from mcp_server.transport.oauth_http import (
@@ -44,7 +45,8 @@ def create_hybrid_mcp_app(server, host: str = "0.0.0.0"):
     2. /mcp 现代 MCP 官方标准端点 (全协议支持)；
     3. /messages/ 经典 SSE 消息接收路由；
     4. HTTP Basic / Bearer Auth 中间件无缝注入；
-    5. OAuth 发现文档、授权页与换票，供 Gemini 等网页端在无状态调用里带上 Bearer。
+    5. OAuth 发现文档、授权页与换票，供 Gemini 等网页端在无状态调用里带上 Bearer；
+    6. GET /exports/<export_id>/<filename> 凭短期票据下载 .spritedeck 离线卡带包。
     """
     transport_security = TransportSecuritySettings(
         enable_dns_rebinding_protection=False,
@@ -88,6 +90,7 @@ def create_hybrid_mcp_app(server, host: str = "0.0.0.0"):
     dual_mode_app = DualModeASGIApp()
 
     routes = [
+        Route("/exports/{export_id}/{filename}", endpoint=serve_lecture_export, methods=["GET"]),
         Route("/uploads", endpoint=handle_direct_upload, methods=["POST"]),
         Route("/uploads/{ticket_id}", endpoint=serve_upload_page, methods=["GET"]),
         Route("/uploads/{ticket_id}", endpoint=handle_ticket_upload, methods=["POST"]),

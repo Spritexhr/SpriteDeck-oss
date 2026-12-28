@@ -129,12 +129,13 @@ const renderedHtml = computed((): string => {
 </script>
 
 <style>
-/* ── 基础排版 ── */
+/* ── 基础排版（统一亮暗双模暖纸规范） ── */
 .formula-content {
   word-break: break-word;
 }
 .formula-content p {
   margin-bottom: 0.5rem;
+  text-wrap: pretty;
 }
 .formula-content p:last-child {
   margin-bottom: 0;
@@ -150,62 +151,72 @@ const renderedHtml = computed((): string => {
   margin: 0.5rem 0;
 }
 .formula-content pre {
-  background: #1e1e1e;
-  color: #f8fafc;
-  padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
-  font-family: monospace;
+  background: #1F1E1D;
+  color: #EEECE2;
+  border: 1px solid #3A3A36;
+  padding: 0.85rem 1rem;
+  border-radius: 0.625rem;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.875em;
   overflow-x: auto;
-  margin: 0.5rem 0;
+  margin: 0.65rem 0;
 }
 .formula-content code:not(pre code) {
-  background: rgba(0, 0, 0, 0.06);
-  color: #0f172a;
-  padding: 0.15rem 0.35rem;
-  border-radius: 0.25rem;
-  font-family: monospace;
-  font-size: 0.9em;
+  background: #EFECE4;
+  color: #9A3E24;
+  padding: 0.12rem 0.38rem;
+  border-radius: 0.3rem;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.88em;
+}
+.dark .formula-content code:not(pre code) {
+  background: #393936;
+  color: #F0A388;
 }
 
-/* ── Markdown 表格排版 (适用于完形填空选项表等) ── */
+/* ── Markdown 表格排版（Claude 纯横向暖细线） ── */
 .formula-content table {
   width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  margin: 1.25rem 0;
+  border-collapse: collapse;
+  margin: 1rem 0;
   font-size: 0.925rem;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 0.75rem;
-  overflow: hidden;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+  background: transparent;
 }
 .formula-content th,
 .formula-content td {
-  padding: 0.65rem 0.85rem;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-  border-right: 1px solid rgba(0, 0, 0, 0.04);
-}
-.formula-content th:last-child,
-.formula-content td:last-child {
-  border-right: none;
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid #E6E4DC;
+  text-align: left;
+  color: #141413;
 }
 .formula-content tr:last-child td {
   border-bottom: none;
 }
 .formula-content th {
-  background: rgba(0, 0, 0, 0.03);
   font-weight: 600;
-  color: #334155;
-  text-align: left;
+  color: #5E5D59;
+  border-bottom: 1px solid #CFCBC0;
+  text-wrap: balance;
 }
 .formula-content th:first-child,
 .formula-content td:first-child {
-  text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.formula-content tr:hover td {
-  background: rgba(0, 0, 0, 0.015);
+.formula-content tbody tr:hover td {
+  background: rgba(20, 20, 19, 0.025);
+}
+
+.dark .formula-content th,
+.dark .formula-content td {
+  border-bottom-color: #3A3A36;
+  color: #EEECE2;
+}
+.dark .formula-content th {
+  color: #B4B2A9;
+  border-bottom-color: #4D4C47;
+}
+.dark .formula-content tbody tr:hover td {
+  background: rgba(255, 255, 255, 0.03);
 }
 
 /* ── KaTeX 公式排版微调 ── */
@@ -234,12 +245,19 @@ const renderedHtml = computed((): string => {
 /* ── LaTeX 渲染失败降级样式 ── */
 .formula-content .katex-error,
 .formula-content .katex-error-pill {
-  background: #fff1f2;
-  color: #be123c;
-  border: 1px solid #fecdd3;
+  background: #FDF0EE;
+  color: #B43B2E;
+  border: 1px solid #EAC5BF;
   padding: 0.1rem 0.4rem;
   border-radius: 0.35rem;
   font-size: 0.85em;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.dark .formula-content .katex-error,
+.dark .formula-content .katex-error-pill {
+  background: rgba(239, 133, 122, 0.14);
+  color: #EF857A;
+  border-color: rgba(239, 133, 122, 0.32);
 }
 </style>

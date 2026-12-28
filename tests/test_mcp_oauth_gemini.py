@@ -216,9 +216,12 @@ class GeminiOAuthTests(TransactionTestCase):
         self.assertTrue(redirect_uri_allowed("https://localhost/cb"))
         self.assertTrue(redirect_uri_allowed("https://grok.com/connectors-oauth-exchange-code"))
         self.assertTrue(redirect_uri_allowed("https://grok.com/connectors-oauth-exchange-code/"))
+        self.assertTrue(redirect_uri_allowed("https://chatgpt.com/connector_platform_oauth_redirect"))
+        self.assertTrue(redirect_uri_allowed("https://chatgpt.com/connector_platform_oauth_redirect/"))
         self.assertTrue(redirect_uri_allowed("https://www.cursor.com/agents/mcp/oauth/callback"))
         self.assertTrue(redirect_uri_allowed("cursor://anysphere.cursor-mcp/oauth/callback"))
         self.assertFalse(redirect_uri_allowed("https://grok.com/other"))
+        self.assertFalse(redirect_uri_allowed("https://chatgpt.com/other"))
         self.assertFalse(redirect_uri_allowed("https://www.cursor.com/other"))
         self.assertFalse(redirect_uri_allowed("cursor://anysphere.cursor-mcp/other"))
         self.assertFalse(redirect_uri_allowed("https://evil.example/callback"))
@@ -226,11 +229,14 @@ class GeminiOAuthTests(TransactionTestCase):
         policy = content_security_policy()
         self.assertIn("form-action 'self' https://oauth-redirect.googleusercontent.com", policy)
         self.assertIn("https://grok.com", policy)
+        self.assertIn("https://chatgpt.com", policy)
         self.assertIn("https://www.cursor.com", policy)
         self.assertIn("http://localhost:*", policy)
 
         grok = self._register(redirect_uris=["https://grok.com/connectors-oauth-exchange-code/"])
         self.assertEqual(grok["redirect_uris"], ["https://grok.com/connectors-oauth-exchange-code/"])
+        chatgpt = self._register(redirect_uris=["https://chatgpt.com/connector_platform_oauth_redirect"])
+        self.assertEqual(chatgpt["redirect_uris"], ["https://chatgpt.com/connector_platform_oauth_redirect"])
         cursor = self._register(
             redirect_uris=[
                 "cursor://anysphere.cursor-mcp/oauth/callback",

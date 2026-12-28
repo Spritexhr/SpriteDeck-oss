@@ -1,26 +1,21 @@
 <template>
-  <!-- 顶部综合控制条 (Apple Translucent Floating Bar，单行克制不拥挤) -->
-  <header class="h-14 px-3 sm:px-4 bg-white/88 backdrop-blur-apple border-b border-black/[0.06] flex items-center justify-between gap-1.5 sm:gap-2 shrink-0 z-20 select-none shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+  <!-- 顶部画布控制条（Claude Warm Paper 亮暗双模平实风格） -->
+  <header class="h-14 px-3 sm:px-4 bg-surface-canvas dark:bg-dark-surface-canvas border-b border-border-subtle dark:border-dark-border-subtle flex items-center justify-between gap-2 shrink-0 z-20 select-none">
     <!-- 左侧：返回导图库 + 导图选择器 + 新建/更多 -->
     <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink">
       <button
         type="button"
         @click="emit('back-to-gallery')"
-        class="h-8 px-2 sm:px-2.5 rounded-xl bg-black/[0.04] hover:bg-black/[0.07] text-xs font-semibold text-apple-gray-700 flex items-center gap-1 spring-press shrink-0"
+        class="h-8 px-2.5 rounded-lg bg-surface-inset/80 dark:bg-dark-surface-inset hover:bg-surface-inset dark:hover:bg-dark-border-strong/50 border border-border-subtle dark:border-dark-border-subtle text-xs font-medium text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary flex items-center gap-1 spring-press shrink-0 transition-colors"
         title="返回导图库"
       >
-        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-        </svg>
+        <ChevronLeft class="w-4 h-4" :stroke-width="1.5" aria-hidden="true" />
         <span class="hidden sm:inline">导图库</span>
       </button>
 
       <div class="flex items-center gap-1.5 min-w-0">
-        <div class="w-8 h-8 rounded-xl bg-apple-blue text-white flex items-center justify-center shadow-apple-sm shrink-0">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="3" fill="currentColor" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9V5m0 14v-4M9 12H5m14 0h-4M7 7l2.5 2.5m5 5L17 17m-2.5-7.5L17 7M7 17l2.5-2.5" />
-          </svg>
+        <div class="w-8 h-8 rounded-lg bg-surface-inset dark:bg-dark-surface-inset border border-border-subtle dark:border-dark-border-subtle text-ink-secondary dark:text-dark-ink-secondary flex items-center justify-center shrink-0">
+          <Network class="w-4 h-4" :stroke-width="1.5" aria-hidden="true" />
         </div>
 
         <div class="relative flex items-center min-w-0">
@@ -28,7 +23,7 @@
             :value="currentMapId"
             @change="emit('select-map', ($event.target as HTMLSelectElement).value)"
             :title="currentMapTitle || '切换思维导图'"
-            class="appearance-none h-8 pl-2.5 pr-7 rounded-xl bg-black/[0.04] hover:bg-black/[0.07] border border-black/[0.06] text-xs font-semibold text-apple-gray-900 focus:outline-none focus:ring-2 focus:ring-apple-blue/20 focus:bg-white cursor-pointer transition-all w-auto min-w-[130px] max-w-[175px] sm:max-w-[220px] xl:max-w-[270px] truncate"
+            class="appearance-none h-8 pl-2.5 pr-7 rounded-lg bg-surface-card dark:bg-dark-surface-card hover:border-border-strong dark:hover:border-dark-border-strong border border-border-subtle dark:border-dark-border-subtle text-xs font-semibold text-ink-primary dark:text-dark-ink-primary focus:outline-none focus:ring-2 focus:ring-accent/25 dark:focus:ring-accent-dark/30 cursor-pointer transition-colors w-auto min-w-[130px] max-w-[180px] sm:max-w-[230px] xl:max-w-[280px] truncate"
           >
             <optgroup v-for="group in mapSelectGroups" :key="group.label" :label="group.label">
               <option
@@ -40,11 +35,11 @@
               </option>
             </optgroup>
           </select>
-          <div class="pointer-events-none absolute right-2.5 flex items-center text-apple-gray-400">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
-              <path fill-rule="evenodd" d="M10 3a.75.75 0 01.55.24l3.25 3.5a.75.75 0 11-1.1 1.02L10 4.852 7.3 7.76a.75.75 0 01-1.1-1.02l3.25-3.5A.75.75 0 0110 3zm-3.75 9.2a.75.75 0 011.1 1.02L10 16.148l2.7-2.928a.75.75 0 111.1 1.02l-3.25 3.5a.75.75 0 01-1.1 0l-3.25-3.5a.75.75 0 010-1.02z" clip-rule="evenodd" />
-            </svg>
-          </div>
+          <ChevronsUpDown
+            class="pointer-events-none absolute right-2 w-3.5 h-3.5 text-ink-muted dark:text-dark-ink-muted"
+            :stroke-width="1.5"
+            aria-hidden="true"
+          />
         </div>
       </div>
 
@@ -52,12 +47,10 @@
       <button
         type="button"
         @click="emit('create')"
-        class="h-8 px-2.5 rounded-xl bg-apple-blue/10 hover:bg-apple-blue/20 text-apple-blue text-xs font-semibold flex items-center gap-1 transition-all spring-press shrink-0"
+        class="h-8 px-2.5 rounded-lg bg-surface-card dark:bg-dark-surface-card hover:bg-surface-inset dark:hover:bg-dark-surface-inset border border-border-subtle dark:border-dark-border-subtle hover:border-border-strong dark:hover:border-dark-border-strong text-ink-primary dark:text-dark-ink-primary text-xs font-medium flex items-center gap-1 transition-colors spring-press shrink-0"
         title="新建专题思维导图，支持空白或从章节模板导入"
       >
-        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-        </svg>
+        <Plus class="w-3.5 h-3.5" :stroke-width="1.75" aria-hidden="true" />
         <span class="hidden md:inline">新建</span>
       </button>
 
@@ -66,144 +59,143 @@
         <button
           type="button"
           @click="showMoreMenu = !showMoreMenu"
-          class="h-8 w-8 rounded-xl hover:bg-black/[0.05] text-apple-gray-500 hover:text-apple-gray-800 flex items-center justify-center transition-colors spring-press"
+          class="h-8 w-8 rounded-lg hover:bg-surface-inset dark:hover:bg-dark-surface-inset text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary flex items-center justify-center transition-colors spring-press"
           title="更多导图设置"
+          aria-label="更多导图设置"
         >
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-            <circle cx="5" cy="12" r="2" />
-            <circle cx="12" cy="12" r="2" />
-            <circle cx="19" cy="12" r="2" />
-          </svg>
+          <MoreHorizontal class="w-4 h-4" :stroke-width="1.5" aria-hidden="true" />
         </button>
         <div v-if="showMoreMenu" @click="showMoreMenu = false" class="fixed inset-0 z-30"></div>
         <div
           v-if="showMoreMenu"
-          class="absolute left-0 mt-1.5 w-44 rounded-2xl bg-white/95 backdrop-blur-apple border border-black/[0.08] shadow-apple-lg p-1.5 z-40 space-y-0.5"
+          class="absolute left-0 mt-1.5 w-48 rounded-xl bg-surface-card dark:bg-dark-surface-card border border-border-strong dark:border-dark-border-strong shadow-overlay-light dark:shadow-overlay-dark p-1.5 z-40 space-y-0.5"
         >
           <button
             type="button"
             @click="onClickNormalizeFormulas"
-            class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold text-apple-gray-800 hover:bg-apple-blue/10 hover:text-apple-blue flex items-center gap-2 transition-colors"
+            class="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium text-ink-primary dark:text-dark-ink-primary hover:bg-surface-inset dark:hover:bg-dark-surface-inset flex items-center gap-2 transition-colors"
             title="将本图所有无 $ 定界符的裸工程公式一键转为标准 LaTeX 源码"
           >
-            <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
-            </svg>
+            <Sparkles class="w-3.5 h-3.5 text-accent dark:text-accent-dark shrink-0" :stroke-width="1.5" aria-hidden="true" />
             <span>规范化本图公式</span>
           </button>
-          <div class="my-1 border-t border-black/[0.06]"></div>
+          <div class="my-1 border-t border-border-subtle dark:border-dark-border-subtle"></div>
           <button
             type="button"
             @click="onClickDeleteMap"
-            class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors"
+            class="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium text-danger-text dark:text-dark-danger-text hover:bg-danger-bg dark:hover:bg-dark-danger-bg flex items-center gap-2 transition-colors"
           >
-            <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-            </svg>
+            <Trash2 class="w-3.5 h-3.5 shrink-0" :stroke-width="1.5" aria-hidden="true" />
             <span>删除本张导图</span>
           </button>
         </div>
       </div>
     </div>
 
-    <!-- 中间：板块编辑与撤销/重做操作条 (Apple Segmented Bar) -->
-    <div class="hidden md:flex items-center gap-1 p-1 rounded-xl bg-black/[0.035] border border-black/[0.05] shrink-0">
+    <!-- 中间：板块编辑与撤销/重做操作条 -->
+    <div class="hidden md:flex items-center gap-1 p-1 rounded-lg bg-surface-inset dark:bg-dark-surface-inset border border-border-subtle dark:border-dark-border-subtle shrink-0">
       <!-- 撤销 / 重做 -->
       <button
         type="button"
         @click="emit('undo')"
         :disabled="!canUndo"
-        class="h-7 w-7 rounded-lg flex items-center justify-center transition-all spring-press"
-        :class="canUndo ? 'hover:bg-white text-apple-gray-700 hover:shadow-xs' : 'text-apple-gray-300 cursor-not-allowed'"
+        class="h-7 w-7 rounded-md flex items-center justify-center transition-colors spring-press"
+        :class="canUndo
+          ? 'hover:bg-surface-card dark:hover:bg-dark-surface-card text-ink-primary dark:text-dark-ink-primary'
+          : 'text-ink-muted/45 dark:text-dark-ink-muted/45 cursor-not-allowed'"
         title="撤销 (Ctrl+Z)"
+        aria-label="撤销"
       >
-        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
-        </svg>
+        <Undo2 class="w-3.5 h-3.5" :stroke-width="1.5" aria-hidden="true" />
       </button>
       <button
         type="button"
         @click="emit('redo')"
         :disabled="!canRedo"
-        class="h-7 w-7 rounded-lg flex items-center justify-center transition-all spring-press"
-        :class="canRedo ? 'hover:bg-white text-apple-gray-700 hover:shadow-xs' : 'text-apple-gray-300 cursor-not-allowed'"
+        class="h-7 w-7 rounded-md flex items-center justify-center transition-colors spring-press"
+        :class="canRedo
+          ? 'hover:bg-surface-card dark:hover:bg-dark-surface-card text-ink-primary dark:text-dark-ink-primary'
+          : 'text-ink-muted/45 dark:text-dark-ink-muted/45 cursor-not-allowed'"
         title="重做 (Ctrl+Y)"
+        aria-label="重做"
       >
-        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15 15l6-6m0 0l-6-6m6 6H9a6 6 0 000 12h3" />
-        </svg>
+        <Redo2 class="w-3.5 h-3.5" :stroke-width="1.5" aria-hidden="true" />
       </button>
 
-      <div class="h-3.5 w-[1px] bg-black/[0.1] mx-0.5"></div>
+      <div class="h-3.5 w-[1px] bg-border-strong dark:bg-dark-border-strong mx-0.5"></div>
 
       <button
         type="button"
         @click="emit('add-child')"
         :disabled="!hasActiveNode"
-        class="h-7 px-2.5 rounded-lg text-xs font-medium flex items-center gap-1 transition-all spring-press"
-        :class="hasActiveNode ? 'bg-white text-apple-blue shadow-xs font-semibold hover:bg-apple-gray-50' : 'text-apple-gray-400 cursor-not-allowed'"
+        class="h-7 px-2.5 rounded-md text-xs font-medium flex items-center gap-1 transition-colors spring-press"
+        :class="hasActiveNode
+          ? 'bg-surface-card dark:bg-dark-surface-card text-ink-primary dark:text-dark-ink-primary border border-border-subtle dark:border-dark-border-subtle hover:border-border-strong dark:hover:border-dark-border-strong'
+          : 'text-ink-muted dark:text-dark-ink-muted cursor-not-allowed border border-transparent'"
         title="在当前选中节点下新增子板块 (快捷键: Tab)"
       >
-        <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-        </svg>
+        <Plus class="w-3.5 h-3.5" :stroke-width="1.75" aria-hidden="true" />
         <span>子板块</span>
-        <kbd class="hidden xl:inline text-[9px] px-1 rounded bg-black/[0.06] font-mono text-apple-gray-500">Tab</kbd>
+        <kbd class="hidden xl:inline text-[11px] px-1 rounded bg-surface-inset dark:bg-dark-surface-inset font-mono text-ink-muted dark:text-dark-ink-muted">Tab</kbd>
       </button>
 
       <button
         type="button"
         @click="emit('add-sibling')"
         :disabled="!hasActiveNode || isRootActive"
-        class="h-7 px-2.5 rounded-lg text-xs font-medium flex items-center gap-1 transition-all spring-press"
-        :class="hasActiveNode && !isRootActive ? 'bg-white text-apple-gray-800 shadow-xs font-semibold hover:bg-apple-gray-50' : 'text-apple-gray-400 cursor-not-allowed'"
+        class="h-7 px-2.5 rounded-md text-xs font-medium flex items-center gap-1 transition-colors spring-press"
+        :class="hasActiveNode && !isRootActive
+          ? 'bg-surface-card dark:bg-dark-surface-card text-ink-primary dark:text-dark-ink-primary border border-border-subtle dark:border-dark-border-subtle hover:border-border-strong dark:hover:border-dark-border-strong'
+          : 'text-ink-muted dark:text-dark-ink-muted cursor-not-allowed border border-transparent'"
         title="在当前节点同级新增平行板块 (快捷键: Enter)"
       >
         <span>同级</span>
-        <kbd class="hidden xl:inline text-[9px] px-1 rounded bg-black/[0.06] font-mono text-apple-gray-500">↵</kbd>
+        <kbd class="hidden xl:inline text-[11px] px-1 rounded bg-surface-inset dark:bg-dark-surface-inset font-mono text-ink-muted dark:text-dark-ink-muted">↵</kbd>
       </button>
 
       <button
         type="button"
         @click="emit('remove-node')"
         :disabled="!hasActiveNode || isRootActive"
-        class="h-7 px-2 rounded-lg text-xs font-medium flex items-center gap-1 transition-all spring-press"
-        :class="hasActiveNode && !isRootActive ? 'hover:bg-rose-500/10 text-rose-600' : 'text-apple-gray-300 cursor-not-allowed'"
+        class="h-7 w-7 rounded-md flex items-center justify-center transition-colors spring-press"
+        :class="hasActiveNode && !isRootActive
+          ? 'hover:bg-danger-bg dark:hover:bg-dark-danger-bg text-danger-text dark:text-dark-danger-text'
+          : 'text-ink-muted/45 dark:text-dark-ink-muted/45 cursor-not-allowed'"
         title="删除当前选中的板块 (快捷键: Delete)"
+        aria-label="删除当前选中板块"
       >
-        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-        </svg>
+        <Trash2 class="w-3.5 h-3.5" :stroke-width="1.5" aria-hidden="true" />
       </button>
 
       <button
         type="button"
         @click="emit('open-node-drawer')"
         :disabled="!hasActiveNode"
-        class="h-7 px-2.5 rounded-lg text-xs font-medium flex items-center gap-1 transition-all spring-press"
-        :class="hasActiveNode ? 'bg-white text-apple-blue shadow-xs font-semibold hover:bg-apple-gray-50' : 'text-apple-gray-400 cursor-not-allowed'"
+        class="h-7 px-2.5 rounded-md text-xs font-medium flex items-center gap-1 transition-colors spring-press"
+        :class="hasActiveNode
+          ? 'bg-surface-card dark:bg-dark-surface-card text-accent dark:text-accent-dark border border-border-subtle dark:border-dark-border-subtle hover:border-accent/40 dark:hover:border-accent-dark/40'
+          : 'text-ink-muted dark:text-dark-ink-muted cursor-not-allowed border border-transparent'"
         title="查看当前选中板块的考点公式与错题"
       >
+        <BookOpen class="w-3.5 h-3.5" :stroke-width="1.5" aria-hidden="true" />
         <span>查看错题</span>
       </button>
 
-      <div class="h-3.5 w-[1px] bg-black/[0.1] mx-0.5"></div>
+      <div class="h-3.5 w-[1px] bg-border-strong dark:bg-dark-border-strong mx-0.5"></div>
 
       <button
         type="button"
         @click="emit('save')"
         :disabled="isSaving"
-        class="h-7 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all spring-press relative"
+        class="h-7 px-3 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors spring-press"
         :class="hasUnsavedChanges
-          ? 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-apple-sm'
-          : 'bg-white text-apple-gray-700 hover:bg-apple-gray-50 border border-black/[0.06] shadow-xs'"
+          ? 'bg-accent hover:bg-accent-hover dark:bg-accent-dark dark:hover:bg-accent-dark-hover text-white dark:text-dark-surface-sidebar'
+          : 'bg-surface-card dark:bg-dark-surface-card text-ink-primary dark:text-dark-ink-primary border border-border-subtle dark:border-dark-border-subtle hover:border-border-strong dark:hover:border-dark-border-strong'"
         title="保存导图板块结构与修改 (Ctrl+S / ⌘S)"
       >
-        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
-        </svg>
+        <Save class="w-3.5 h-3.5" :stroke-width="1.5" aria-hidden="true" />
         <span>保存</span>
-        <span v-if="hasUnsavedChanges" class="w-1.5 h-1.5 rounded-full bg-white"></span>
+        <span v-if="hasUnsavedChanges" class="w-1.5 h-1.5 rounded-full bg-current"></span>
       </button>
     </div>
 
@@ -223,12 +215,10 @@
       <button
         type="button"
         @click="emit('fit-view')"
-        class="hidden sm:flex h-8 px-2.5 rounded-xl bg-white/85 hover:bg-white border border-black/[0.08] text-xs font-medium text-apple-gray-700 shadow-xs spring-press items-center gap-1"
+        class="hidden sm:flex h-8 px-2.5 rounded-lg bg-surface-card dark:bg-dark-surface-card hover:bg-surface-inset dark:hover:bg-dark-surface-inset border border-border-subtle dark:border-dark-border-subtle hover:border-border-strong dark:hover:border-dark-border-strong text-xs font-medium text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary spring-press items-center gap-1 transition-colors"
         title="自适应居中显示全图"
       >
-        <svg class="w-3.5 h-3.5 text-apple-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
-        </svg>
+        <Maximize2 class="w-3.5 h-3.5" :stroke-width="1.5" aria-hidden="true" />
         <span class="hidden lg:inline">居中</span>
       </button>
 
@@ -238,49 +228,47 @@
           type="button"
           :disabled="isExporting"
           @click="showExportMenu = !showExportMenu"
-          class="h-8 px-3 rounded-xl bg-apple-blue hover:bg-apple-blue-hover text-white text-xs font-semibold shadow-apple-sm spring-press flex items-center gap-1.5 disabled:opacity-60"
+          class="h-8 px-3 rounded-lg bg-ink-primary hover:bg-btn-primary-hover text-surface-canvas dark:bg-dark-ink-primary dark:hover:bg-dark-btn-primary-hover dark:text-dark-surface-sidebar text-xs font-medium spring-press flex items-center gap-1.5 disabled:opacity-60 transition-colors"
           title="导出高清 PNG 或无损矢量 SVG（自动内联 LaTeX 数学字体）"
         >
           <span
             v-if="isExporting"
-            class="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin"
+            class="w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin"
           ></span>
-          <svg v-else class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-          </svg>
+          <Download v-else class="w-3.5 h-3.5" :stroke-width="1.75" aria-hidden="true" />
           <span>{{ isExporting ? '导出中' : '导出' }}</span>
         </button>
 
         <div v-if="showExportMenu" @click="showExportMenu = false" class="fixed inset-0 z-30"></div>
         <div
           v-if="showExportMenu"
-          class="absolute right-0 mt-1.5 w-48 rounded-2xl bg-white/95 backdrop-blur-apple-deep border border-black/[0.08] shadow-apple-modal p-1.5 z-40 space-y-1"
+          class="absolute right-0 mt-1.5 w-52 rounded-xl bg-surface-card dark:bg-dark-surface-card border border-border-strong dark:border-dark-border-strong shadow-overlay-light dark:shadow-overlay-dark p-1.5 z-40 space-y-1"
         >
           <button
             type="button"
             @click="onExport('png')"
-            class="w-full text-left px-2.5 py-2 rounded-xl hover:bg-black/[0.04] transition-colors flex items-start gap-2.5"
+            class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-surface-inset dark:hover:bg-dark-surface-inset transition-colors flex items-start gap-2.5"
           >
-            <span class="w-6 h-6 rounded-lg bg-apple-blue/10 text-apple-blue font-mono font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+            <span class="px-1.5 py-0.5 rounded bg-surface-inset dark:bg-dark-surface-inset border border-border-subtle dark:border-dark-border-subtle text-ink-primary dark:text-dark-ink-primary font-mono font-medium text-[11px] shrink-0 mt-0.5">
               PNG
             </span>
             <div class="min-w-0">
-              <div class="text-xs font-semibold text-apple-gray-900">导出高清图片</div>
-              <div class="text-[10px] text-apple-gray-400">2× 视网膜级 · 公式字体保真</div>
+              <div class="text-xs font-medium text-ink-primary dark:text-dark-ink-primary">导出高清图片</div>
+              <div class="text-xs text-ink-muted dark:text-dark-ink-muted">2× 高清 · 公式字体保真</div>
             </div>
           </button>
 
           <button
             type="button"
             @click="onExport('svg')"
-            class="w-full text-left px-2.5 py-2 rounded-xl hover:bg-black/[0.04] transition-colors flex items-start gap-2.5"
+            class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-surface-inset dark:hover:bg-dark-surface-inset transition-colors flex items-start gap-2.5"
           >
-            <span class="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-700 font-mono font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+            <span class="px-1.5 py-0.5 rounded bg-status-mounted-bg dark:bg-dark-status-mounted-bg border border-status-mounted-border dark:border-dark-status-mounted-border text-status-mounted-text dark:text-dark-status-mounted-text font-mono font-medium text-[11px] shrink-0 mt-0.5">
               SVG
             </span>
             <div class="min-w-0">
-              <div class="text-xs font-semibold text-apple-gray-900">导出矢量图</div>
-              <div class="text-[10px] text-apple-gray-400">无限放大无损 · 适合打印</div>
+              <div class="text-xs font-medium text-ink-primary dark:text-dark-ink-primary">导出矢量图</div>
+              <div class="text-xs text-ink-muted dark:text-dark-ink-muted">无损缩放 · 适合打印</div>
             </div>
           </button>
         </div>
@@ -291,6 +279,21 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import {
+  BookOpen,
+  ChevronLeft,
+  ChevronsUpDown,
+  Download,
+  Maximize2,
+  MoreHorizontal,
+  Network,
+  Plus,
+  Redo2,
+  Save,
+  Sparkles,
+  Trash2,
+  Undo2,
+} from 'lucide-vue-next'
 import type { MindMapListItem } from '@/types'
 import type {
   MindMapLayoutId,

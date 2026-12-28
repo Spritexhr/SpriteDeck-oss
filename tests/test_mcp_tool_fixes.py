@@ -651,10 +651,11 @@ class McpToolFixTests(TransactionTestCase):
         self.assertEqual(mistake.custom_answer, f"{MARK} 标准答案")
 
     def test_student_can_view_papers_but_not_change_them(self):
+        """二元用户模型下，普通用户无需任何 Django Group 即可通过 MCP 权限校验管理个人试卷类别与试卷。"""
+        from apps.questions.models import ExamPaper, ExamPaperCategory
+
         self.student.refresh_from_db()
-        self.assertTrue(self.student.has_perm("questions.view_exampaper"))
-        self.assertTrue(self.student.has_perm("questions.view_exampapercategory"))
-        self.assertFalse(self.student.has_perm("questions.change_exampaper"))
-        self.assertFalse(self.student.has_perm("questions.add_exampaper"))
-        self.assertFalse(self.student.has_perm("questions.change_exampapercategory"))
-        self.assertFalse(self.student.has_perm("questions.delete_exampapercategory"))
+        for cls in (ExamPaper, ExamPaperCategory):
+            for act in ("view", "add", "change", "delete"):
+                ok, msg = auth_manager.check_model_perm(self.student, cls, act)
+                self.assertTrue(ok, f"{cls.__name__}.{act} 应允许普通用户操作: {msg}")

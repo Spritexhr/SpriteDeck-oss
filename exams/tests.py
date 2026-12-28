@@ -204,8 +204,13 @@ class APITestCase(TestCase):
     """测试 REST API 接口"""
 
     def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="api_test_user",
+            password="api_test_password123",
+        )
         self.client = Client()
-        self.subject = Subject.objects.create(name="化工原理", code="chemical")
+        self.client.force_login(self.user)
+        self.subject = Subject.objects.create(name="化工原理", code="chemical", owner=self.user)
         self.chapter = Chapter.objects.create(subject=self.subject, name="第一章 流体流动")
         self.kp = KnowledgePoint.objects.create(
             chapter=self.chapter,

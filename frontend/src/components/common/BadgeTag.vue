@@ -1,6 +1,6 @@
 <template>
-  <span 
-    class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold tracking-tight border select-none transition-colors"
+  <span
+    class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium select-none transition-colors"
     :class="variantClasses"
   >
     <slot />
@@ -13,40 +13,33 @@ import { computed } from 'vue'
 const props = withDefaults(defineProps<{
   variant?: 'primary' | 'subject' | 'year' | 'calc' | 'choice' | 'fill' | 'judge' | 'concept' | 'trap' | 'method' | 'success' | 'warning' | 'danger' | 'neutral'
 }>(), {
-  variant: 'neutral'
+  variant: 'neutral',
 })
 
 const variantClasses = computed(() => {
   switch (props.variant) {
     case 'primary':
-      return 'bg-blue-500/10 text-apple-blue border-blue-500/20'
+      return 'bg-accent-subtle text-accent dark:bg-accent-dark-subtle dark:text-accent-dark'
     case 'subject':
-      return 'bg-indigo-500/10 text-apple-indigo border-indigo-500/20'
-    case 'year':
-      return 'bg-black/[0.04] text-apple-gray-700 border-black/[0.08] font-mono'
-    case 'calc':
-      return 'bg-purple-500/10 text-apple-purple border-purple-500/20'
-    case 'choice':
-      return 'bg-sky-500/10 text-sky-700 border-sky-500/20'
-    case 'fill':
-      return 'bg-teal-500/10 text-teal-700 border-teal-500/20'
-    case 'judge':
-      return 'bg-orange-500/10 text-orange-700 border-orange-500/20'
-    case 'concept':
-      return 'bg-rose-500/10 text-apple-red border-rose-500/20'
-    case 'danger':
-      return 'bg-rose-500/10 text-apple-red border-rose-500/20'
-    case 'trap':
-      return 'bg-amber-500/10 text-amber-700 border-amber-500/20'
-    case 'warning':
-      return 'bg-amber-500/10 text-amber-700 border-amber-500/20'
     case 'method':
-      return 'bg-indigo-500/10 text-apple-indigo border-indigo-500/20'
+    case 'calc':
+    case 'choice':
+    case 'fill':
+      return 'bg-surface-inset text-ink-secondary dark:bg-dark-surface-inset dark:text-dark-ink-secondary'
+    case 'year':
+      return 'bg-surface-inset text-ink-primary dark:bg-dark-surface-inset dark:text-dark-ink-primary font-mono tabular-nums'
+    case 'concept':
+    case 'danger':
+      return 'bg-danger-bg text-danger-text dark:bg-dark-danger-bg dark:text-dark-danger-text'
+    case 'judge':
+    case 'trap':
+    case 'warning':
+      return 'bg-status-draft-bg text-status-draft-text dark:bg-dark-status-draft-bg dark:text-dark-status-draft-text'
     case 'success':
-      return 'bg-emerald-500/10 text-apple-green border-emerald-500/20'
+      return 'bg-status-mounted-bg text-status-mounted-text dark:bg-dark-status-mounted-bg dark:text-dark-status-mounted-text'
     case 'neutral':
     default:
-      return 'bg-black/[0.03] text-apple-gray-600 border-black/[0.06]'
+      return 'bg-surface-inset text-ink-secondary dark:bg-dark-surface-inset dark:text-dark-ink-secondary'
   }
 })
 </script>

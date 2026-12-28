@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from '@/api/client'
+import { canAccessAdmin as checkCanAccessAdmin } from '@/utils/adminSso'
 import type { AuthUser, AuthStatus } from '@/types'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -25,6 +26,7 @@ export const useAuthStore = defineStore('auth', () => {
   let authStatusPromise: Promise<AuthStatus> | null = null
 
   const isAuthenticated = computed(() => !!sessionToken.value && !!user.value)
+  const canAccessAdmin = computed(() => checkCanAccessAdmin(user.value))
   const isSingleUserMode = computed<boolean>(() => authStatus.value?.single_user_mode === true)
 
   function setAuth(token: string, userData: AuthUser) {
@@ -164,6 +166,7 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     sessionToken,
     isAuthenticated,
+    canAccessAdmin,
     loading,
     authStatus,
     authStatusLoaded,

@@ -9,10 +9,12 @@ from unittest.mock import patch
 
 from django.contrib import admin as django_admin
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.core.management import CommandError, call_command
 from django.test import Client, RequestFactory, TestCase, override_settings
 
+from apps.cartridges.models import CartridgeShareCode
 from apps.common.services.single_user_service import (
     can_create_more_users,
     get_owner_user,
@@ -109,17 +111,20 @@ class SingleUserModeTestCase(TestCase):
         with self.assertRaises(PermissionDenied):
             user_admin.save_model(req, User(username="extra"), form=None, change=False)
 
-        # 教研授权矩阵在单用户模式下被拦截
-        subject_admin = django_admin.site._registry[Subject]
-        matrix_req = self.rf.get("/admin/curriculum/subject/assignment-dashboard/")
-        matrix_req.user = owner
-        with self.assertRaises(PermissionDenied):
-            subject_admin.subject_assignment_view(matrix_req)
+        # 二元模型下 Group 已取消注册，用户管理采用 SimpleUserAdmin 并遵守单用户守卫
+        self.assertNotIn(Group, django_admin.site._registry)
 
-        # 列表页与表单隐藏 managed_by
-        self.assertNotIn("get_managed_by_display", subject_admin.get_list_display(matrix_req))
-        fieldset_fields = [f for _, opts in subject_admin.get_fieldsets(matrix_req) for f in opts["fields"]]
-        self.assertNotIn("managed_by", fieldset_fields)
+        # 学科表单在单用户模式下自动隐藏 owner（保存时自动归属当前用户），列表隐藏 get_user_display
+        subject_admin = django_admin.site._registry[Subject]
+        subject_req = self.rf.get("/admin/curriculum/subject/")
+        subject_req.user = owner
+        self.assertNotIn("get_user_display", subject_admin.get_list_display(subject_req))
+        fieldset_fields = [f for _, opts in subject_admin.get_fieldsets(subject_req) for f in opts["fields"]]
+        self.assertNotIn("owner", fieldset_fields)
+
+        # 单用户模式下卡带分享口令后台入口隐藏
+        share_code_admin = django_admin.site._registry[CartridgeShareCode]
+        self.assertFalse(share_code_admin.has_module_permission(subject_req))
 
     def test_cli_init_single_user_and_createsuperuser_guards(self):
         # 环境变量缺失时不创建默认弱口令账号

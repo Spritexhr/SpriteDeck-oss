@@ -119,6 +119,8 @@ CSRF_TRUSTED_ORIGINS = _env_list(
 SINGLE_USER_MODE = _env_bool('SINGLE_USER_MODE', True)
 MAX_USERS = _env_int('MAX_USERS', 1 if SINGLE_USER_MODE else 0)
 DEFAULT_OWNER_USERNAME = os.environ.get('DEFAULT_OWNER_USERNAME', '').strip()
+# Admin 登录页重复提交/bfcache 过期令牌的优雅重定向恢复（其余路径维持默认 403）
+CSRF_FAILURE_VIEW = 'apps.common.views_csrf.admin_login_csrf_failure'
 SERVE_MEDIA_VIA_DJANGO = _env_bool('SERVE_MEDIA_VIA_DJANGO', False)
 
 
@@ -138,6 +140,7 @@ INSTALLED_APPS = [
     'apps.mistakes',
     'apps.study_logs',
     'apps.sparks',
+    'apps.cartridges',
     'exams',
 ]
 
@@ -239,9 +242,9 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# 文件与图片上传限制设置 (支持手机高清拍照原图录入，防止超限报错)
+# 文件与图片上传限制设置 (10MB 以上自动落盘临时文件，降低低配主机内存峰值)
 DATA_UPLOAD_MAX_MEMORY_SIZE = 52428800  # 50MB
-FILE_UPLOAD_MAX_MEMORY_SIZE = 52428800  # 50MB
+FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10MB
 
 
 # ==============================================================================
@@ -271,21 +274,20 @@ JAZZMIN_SETTINGS = {
         {"name": "错题复盘", "model": "mistakes.MistakeRecord"},
         {"name": "错题来源/题本", "model": "mistakes.MistakeSource"},
         {"name": "考点体系", "model": "curriculum.KnowledgePoint"},
-        *([] if SINGLE_USER_MODE else [{"name": "教研授权矩阵", "url": "admin:curriculum_subject_assignment", "permissions": ["auth.view_user"]}]),
         {"name": "思维导图", "model": "curriculum.MindMap"},
         {"name": "学习日记", "model": "study_logs.StudyDailyLog"},
         {"name": "学科笔记", "model": "sparks.SubjectSpark"},
+        {"name": "卡带系统", "model": "cartridges.Cartridge"},
         {"name": "考研日程", "model": "study_logs.ExamCountdownConfig"},
     ],
     # 单用户模式下隐藏多用户/用户组菜单，使后台界面纯粹面向个人使用
     "hide_apps": ["auth"] if SINGLE_USER_MODE else [],
     # 侧边栏菜单分组显示与排序
-    "order_with_respect_to": ["questions", "mistakes", "curriculum", "study_logs", "sparks", "common", "auth"],
+    "order_with_respect_to": ["cartridges", "questions", "mistakes", "curriculum", "study_logs", "sparks", "common", "auth"],
     # Font Awesome 5 图标定制
     "icons": {
         "auth": "fas fa-users-cog",
         "auth.user": "fas fa-user-shield",
-        "auth.group": "fas fa-users",
         "curriculum": "fas fa-graduation-cap",
         "curriculum.Subject": "fas fa-book",
         "curriculum.Chapter": "fas fa-sitemap",
@@ -305,6 +307,12 @@ JAZZMIN_SETTINGS = {
         "study_logs.ExamCountdownConfig": "fas fa-hourglass-half",
         "sparks": "fas fa-book-open",
         "sparks.SubjectSpark": "fas fa-sticky-note",
+        "cartridges": "fas fa-box-open",
+        "cartridges.Cartridge": "fas fa-compact-disc",
+        "cartridges.CartridgeRelease": "fas fa-tags",
+        "cartridges.CartridgeShareCode": "fas fa-key",
+        "cartridges.UserCartridgeInstall": "fas fa-plug",
+        "cartridges.MediaBlob": "fas fa-photo-video",
         "common.RecycleBatch": "fas fa-trash-restore",
     },
     # 默认父级与子级图标

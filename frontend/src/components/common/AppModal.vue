@@ -3,27 +3,27 @@
     <Transition name="app-modal">
       <div
         v-if="modelValue"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30 backdrop-blur-md"
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-primary/25 dark:bg-black/50 backdrop-blur-[2px]"
         role="dialog"
         aria-modal="true"
         :aria-label="title || '对话框'"
         @click.self="handleBackdropClick"
       >
         <div
-          class="w-full glass-modal rounded-2xl border border-white/85 shadow-apple-modal overflow-hidden flex flex-col max-h-[88vh]"
+          class="w-full bg-surface-card dark:bg-dark-surface-card rounded-xl border border-border-strong dark:border-dark-border-strong shadow-overlay-light dark:shadow-overlay-dark overflow-hidden flex flex-col max-h-[88vh]"
           :class="maxWidthClasses[maxWidth]"
         >
           <!-- 头部 -->
           <div
             v-if="title || $slots.header"
-            class="px-5 py-4 border-b border-black/[0.06] bg-white/65 flex items-start justify-between gap-3 shrink-0"
+            class="px-5 py-4 border-b border-border-subtle dark:border-dark-border-subtle bg-surface-card dark:bg-dark-surface-card flex items-start justify-between gap-3 shrink-0"
           >
             <div class="min-w-0 flex-1">
               <slot name="header">
-                <h3 class="text-base font-bold text-apple-gray-900 leading-snug">
+                <h3 class="font-serif text-lg font-medium text-ink-primary dark:text-dark-ink-primary leading-snug">
                   {{ title }}
                 </h3>
-                <p v-if="subtitle" class="text-xs text-apple-gray-500 mt-0.5">
+                <p v-if="subtitle" class="text-xs text-ink-secondary dark:text-dark-ink-secondary mt-0.5">
                   {{ subtitle }}
                 </p>
               </slot>
@@ -32,7 +32,7 @@
               v-if="closable"
               type="button"
               @click="close"
-              class="w-7 h-7 rounded-lg flex items-center justify-center text-apple-gray-500 hover:text-apple-gray-900 hover:bg-black/[0.05] transition-colors shrink-0 spring-press"
+              class="w-7 h-7 rounded-lg flex items-center justify-center text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary hover:bg-surface-inset dark:hover:bg-dark-surface-inset transition-colors shrink-0 spring-press"
               title="关闭 (ESC)"
               aria-label="关闭弹窗"
             >
@@ -50,7 +50,7 @@
           <!-- 底部操作栏 -->
           <div
             v-if="$slots.footer"
-            class="px-5 py-3.5 border-t border-black/[0.06] bg-black/[0.02] flex items-center justify-end gap-2.5 shrink-0"
+            class="px-5 py-3.5 border-t border-border-subtle dark:border-dark-border-subtle bg-surface-canvas dark:bg-dark-surface-sidebar flex items-center justify-end gap-2.5 shrink-0"
           >
             <slot name="footer" />
           </div>

@@ -1,51 +1,49 @@
 <template>
-  <!-- 外观与结构可视化配置面板 (Apple Translucent Popover) -->
+  <!-- 外观与结构可视化配置面板（Claude Warm Paper 亮暗双模 Popover） -->
   <div class="relative">
     <button
       type="button"
       @click="open = !open"
-      class="h-8 px-2.5 rounded-xl border text-xs font-semibold transition-all spring-press flex items-center gap-1.5 shadow-xs"
+      class="h-8 px-2.5 rounded-lg border text-xs font-medium transition-colors spring-press flex items-center gap-1.5"
       :class="open
-        ? 'bg-apple-blue/10 border-apple-blue/30 text-apple-blue'
-        : 'bg-white/85 hover:bg-white border-black/[0.08] text-apple-gray-700'"
+        ? 'bg-accent-subtle dark:bg-accent-dark-subtle border-accent/40 dark:border-accent-dark/40 text-accent dark:text-accent-dark'
+        : 'bg-surface-card dark:bg-dark-surface-card hover:bg-surface-inset dark:hover:bg-dark-surface-inset border-border-subtle dark:border-dark-border-subtle hover:border-border-strong dark:hover:border-dark-border-strong text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary'"
       title="切换导图主题风格、布局结构与连线脉络"
     >
       <!-- 当前主题双色圆点预览 -->
       <span class="flex items-center -space-x-1">
         <span
-          class="w-2.5 h-2.5 rounded-full border border-white shadow-xs"
+          class="w-2.5 h-2.5 rounded-full border border-surface-card dark:border-dark-surface-card"
           :style="{ backgroundColor: activeThemeMeta.preview.root }"
         ></span>
         <span
-          class="w-2.5 h-2.5 rounded-full border border-white shadow-xs"
+          class="w-2.5 h-2.5 rounded-full border border-surface-card dark:border-dark-surface-card"
           :style="{ backgroundColor: activeThemeMeta.preview.lines[1] || activeThemeMeta.preview.root }"
         ></span>
       </span>
       <span>外观</span>
-      <svg
-        class="w-3 h-3 text-apple-gray-400 transition-transform duration-200"
+      <ChevronDown
+        class="w-3.5 h-3.5 text-ink-muted dark:text-dark-ink-muted transition-transform duration-200"
         :class="open ? 'rotate-180' : ''"
-        viewBox="0 0 20 20"
-        fill="currentColor"
-      >
-        <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
-      </svg>
+        :stroke-width="1.5"
+        aria-hidden="true"
+      />
     </button>
 
     <!-- 点击外部关闭遮罩 -->
     <div v-if="open" @click="open = false" class="fixed inset-0 z-30"></div>
 
-    <!-- 毛玻璃弹出面板 -->
+    <!-- 弹出面板 -->
     <transition name="popover">
       <div
         v-if="open"
-        class="absolute right-0 mt-2 w-[316px] rounded-2xl bg-white/95 backdrop-blur-apple-deep border border-black/[0.08] shadow-apple-modal p-3.5 z-40 space-y-3.5 text-xs select-none"
+        class="absolute right-0 mt-2 w-[328px] rounded-xl bg-surface-card dark:bg-dark-surface-card border border-border-strong dark:border-dark-border-strong shadow-overlay-light dark:shadow-overlay-dark p-4 z-40 space-y-4 text-xs select-none"
       >
         <!-- 1. 视觉主题色卡 -->
         <div class="space-y-2">
           <div class="flex items-center justify-between">
-            <span class="font-bold text-apple-gray-800">视觉主题</span>
-            <span class="text-[10px] text-apple-gray-400 font-medium">{{ activeThemeMeta.name }}</span>
+            <span class="font-semibold text-ink-primary dark:text-dark-ink-primary">视觉主题</span>
+            <span class="text-xs text-ink-muted dark:text-dark-ink-muted">{{ activeThemeMeta.name }}</span>
           </div>
 
           <div class="grid grid-cols-2 gap-2">
@@ -54,21 +52,21 @@
               :key="theme.id"
               type="button"
               @click="emit('change-theme', theme.id)"
-              class="group text-left p-2 rounded-xl border transition-all spring-press space-y-1.5"
+              class="group text-left p-2 rounded-lg border transition-colors spring-press space-y-1.5"
               :class="currentTheme === theme.id
-                ? 'border-apple-blue bg-apple-blue/[0.05] shadow-apple-sm'
-                : 'border-black/[0.07] hover:border-black/[0.15] bg-white'"
+                ? 'border-accent dark:border-accent-dark bg-accent-subtle dark:bg-accent-dark-subtle'
+                : 'border-border-subtle dark:border-dark-border-subtle hover:border-border-strong dark:hover:border-dark-border-strong bg-surface-canvas/60 dark:bg-dark-surface-canvas/50'"
             >
               <!-- 微缩导图可视化示意 -->
               <div
-                class="h-11 rounded-lg border px-2 flex items-center justify-between overflow-hidden relative"
+                class="h-11 rounded-md border px-2 flex items-center justify-between overflow-hidden relative"
                 :style="{
                   backgroundColor: theme.preview.bg,
-                  borderColor: theme.isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
+                  borderColor: theme.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(20,20,19,0.08)',
                 }"
               >
                 <span
-                  class="w-7 h-4 rounded-md shrink-0 shadow-xs"
+                  class="w-7 h-4 rounded shrink-0"
                   :style="{ backgroundColor: theme.preview.root }"
                 ></span>
 
@@ -94,44 +92,44 @@
               <div class="flex items-center justify-between gap-1 px-0.5">
                 <div class="min-w-0">
                   <div
-                    class="font-bold text-[11px] truncate"
-                    :class="currentTheme === theme.id ? 'text-apple-blue' : 'text-apple-gray-900'"
+                    class="font-medium text-xs truncate"
+                    :class="currentTheme === theme.id
+                      ? 'text-accent dark:text-accent-dark'
+                      : 'text-ink-primary dark:text-dark-ink-primary'"
                   >
                     {{ theme.name }}
                   </div>
-                  <div class="text-[10px] text-apple-gray-400 truncate">{{ theme.subtitle }}</div>
+                  <div class="text-[11px] text-ink-muted dark:text-dark-ink-muted truncate">{{ theme.subtitle }}</div>
                 </div>
                 <span
                   v-if="currentTheme === theme.id"
-                  class="w-4 h-4 rounded-full bg-apple-blue text-white flex items-center justify-center shrink-0"
+                  class="w-4 h-4 rounded-full bg-accent dark:bg-accent-dark text-white dark:text-dark-surface-sidebar flex items-center justify-center shrink-0"
                 >
-                  <svg class="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                  </svg>
+                  <Check class="w-2.5 h-2.5" :stroke-width="3" aria-hidden="true" />
                 </span>
               </div>
             </button>
           </div>
         </div>
 
-        <div class="h-[1px] bg-black/[0.06]"></div>
+        <div class="h-[1px] bg-border-subtle dark:bg-dark-border-subtle"></div>
 
         <!-- 2. 结构布局 -->
         <div class="space-y-2">
-          <span class="font-bold text-apple-gray-800 block">结构布局</span>
+          <span class="font-semibold text-ink-primary dark:text-dark-ink-primary block">结构布局</span>
           <div class="grid grid-cols-2 gap-1.5">
             <button
               v-for="item in MINDMAP_LAYOUT_OPTIONS"
               :key="item.id"
               type="button"
               @click="emit('change-layout', item.id)"
-              class="px-2.5 py-2 rounded-xl border text-left transition-all spring-press flex items-center gap-2"
+              class="px-2.5 py-2 rounded-lg border text-left transition-colors spring-press flex items-center gap-2"
               :class="currentLayout === item.id
-                ? 'border-apple-blue bg-apple-blue/[0.06] text-apple-blue font-semibold'
-                : 'border-black/[0.06] hover:bg-black/[0.025] text-apple-gray-700'"
+                ? 'border-accent dark:border-accent-dark bg-accent-subtle dark:bg-accent-dark-subtle text-accent dark:text-accent-dark font-medium'
+                : 'border-border-subtle dark:border-dark-border-subtle hover:bg-surface-inset dark:hover:bg-dark-surface-inset text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary'"
               :title="item.description"
             >
-              <svg class="w-4 h-4 shrink-0 opacity-85" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+              <svg class="w-4 h-4 shrink-0 opacity-85" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
                 <template v-if="item.id === 'logicalStructure'">
                   <rect x="2" y="8" width="5" height="4" rx="1" />
                   <path d="M7 10h3m0 0V5h3m-3 5v5h3" stroke-linecap="round" />
@@ -158,36 +156,40 @@
           </div>
         </div>
 
-        <div class="h-[1px] bg-black/[0.06]"></div>
+        <div class="h-[1px] bg-border-subtle dark:bg-dark-border-subtle"></div>
 
         <!-- 3. 连线风格与彩虹脉络 -->
-        <div class="space-y-2.5">
+        <div class="space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <span class="font-semibold text-apple-gray-700">连线风格</span>
-            <div class="inline-flex items-center p-0.5 rounded-xl bg-black/[0.04] border border-black/[0.04]">
+            <span class="font-medium text-ink-primary dark:text-dark-ink-primary">连线风格</span>
+            <div class="inline-flex items-center p-0.5 rounded-lg bg-surface-inset dark:bg-dark-surface-inset border border-border-subtle dark:border-dark-border-subtle">
               <button
                 type="button"
                 @click="emit('change-line-style', 'curve')"
-                class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all"
-                :class="currentLineStyle === 'curve' ? 'bg-white text-apple-gray-900 shadow-xs font-semibold' : 'text-apple-gray-500 hover:text-apple-gray-900'"
+                class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors"
+                :class="currentLineStyle === 'curve'
+                  ? 'bg-surface-card dark:bg-dark-surface-card text-ink-primary dark:text-dark-ink-primary'
+                  : 'text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary'"
               >
-                贝塞尔曲线
+                曲线
               </button>
               <button
                 type="button"
                 @click="emit('change-line-style', 'straight')"
-                class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all"
-                :class="currentLineStyle === 'straight' ? 'bg-white text-apple-gray-900 shadow-xs font-semibold' : 'text-apple-gray-500 hover:text-apple-gray-900'"
+                class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors"
+                :class="currentLineStyle === 'straight'
+                  ? 'bg-surface-card dark:bg-dark-surface-card text-ink-primary dark:text-dark-ink-primary'
+                  : 'text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary'"
               >
-                圆角折线
+                折线
               </button>
             </div>
           </div>
 
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <div class="font-semibold text-apple-gray-700">分支彩虹脉络</div>
-              <div class="text-[10px] text-apple-gray-400">按主分支自动分色，清晰区分知识板块</div>
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="font-medium text-ink-primary dark:text-dark-ink-primary">分支彩虹脉络</div>
+              <div class="text-[11px] text-ink-muted dark:text-dark-ink-muted">按主分支分色，区分知识板块</div>
             </div>
             <button
               type="button"
@@ -195,7 +197,9 @@
               :aria-checked="rainbowLinesEnabled"
               @click="emit('toggle-rainbow', !rainbowLinesEnabled)"
               class="w-9 h-5 rounded-full transition-colors relative shrink-0 spring-press"
-              :class="rainbowLinesEnabled ? 'bg-apple-blue' : 'bg-black/[0.15]'"
+              :class="rainbowLinesEnabled
+                ? 'bg-accent dark:bg-accent-dark'
+                : 'bg-border-strong dark:bg-dark-border-strong'"
             >
               <span
                 class="block w-4 h-4 rounded-full bg-white shadow-xs transition-transform duration-200 absolute top-0.5 left-0.5"
@@ -211,6 +215,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { Check, ChevronDown } from 'lucide-vue-next'
 import {
   MINDMAP_LAYOUT_OPTIONS,
   MINDMAP_THEMES,
@@ -241,7 +246,7 @@ const activeThemeMeta = computed(() => getMindMapThemeMeta(props.currentTheme))
 <style scoped>
 .popover-enter-active,
 .popover-leave-active {
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.14s ease;
   transform-origin: top right;
 }
 .popover-enter-from,

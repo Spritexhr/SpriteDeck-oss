@@ -361,13 +361,23 @@ def _category_and_sequence(subject, year, paper_category, paper_sequence):
     return category_name, sequence
 
 
-def _get_paper(subject, category_name, sequence, create):
+def _get_paper(subject, category_name, sequence, create, owner=None):
     """按科目下的试卷类别和卷次取得这一张卷。查答案时不顺手建空卷。"""
     from apps.questions.models import ExamPaper, ExamPaperCategory
 
+    resolved_owner = owner if owner is not None else getattr(subject, "owner", None)
     if create:
-        category, _created = ExamPaperCategory.objects.get_or_create(subject=subject, name=category_name)
-        paper, _created = ExamPaper.objects.get_or_create(category=category, sequence=sequence)
+        category, _created = ExamPaperCategory.objects.get_or_create(
+            subject=subject,
+            name=category_name,
+            defaults={"owner": resolved_owner},
+        )
+        paper_owner = resolved_owner if resolved_owner is not None else getattr(category, "owner", None)
+        paper, _created = ExamPaper.objects.get_or_create(
+            category=category,
+            sequence=sequence,
+            defaults={"owner": paper_owner},
+        )
         return paper
     category = ExamPaperCategory.objects.filter(subject=subject, name=category_name).first()
     if category is None:
@@ -530,6 +540,7 @@ def _upsert_one(
     create_missing_chapter=False,
     created_chapter_ids=None,
     created_files=None,
+    owner=None,
 ):
     year = q_data.get("year") or target_year
     raw_num = q_data.get("question_number", "")
@@ -551,7 +562,8 @@ def _upsert_one(
     )
     if is_real_exam_category(category_name):
         year = int(sequence)
-    paper = _get_paper(subject, category_name, sequence, create=True)
+    effective_owner = owner if owner is not None else (getattr(subject, "owner", None) or created_by)
+    paper = _get_paper(subject, category_name, sequence, create=True, owner=effective_owner)
     matches = list(
         _scoped_queryset(subject, paper, category_name, sequence, canonical_type, clean_num, active=True)
     )
@@ -570,13 +582,21 @@ def _upsert_one(
         if question is None:
             if not content_text:
                 raise ExamWriteError(f"第 {idx} 题是新题，但题干为空")
-            question = ExamQuestion(subject=subject, year=year, question_number=clean_num, paper=paper)
+            question = ExamQuestion(
+                subject=subject,
+                year=year,
+                question_number=clean_num,
+                paper=paper,
+                owner=effective_owner,
+            )
             if created_by is not None:
                 question.created_by = created_by
             created = True
         else:
             revived = True
         question.is_active = True
+    if question.owner_id is None and effective_owner is not None:
+        question.owner = effective_owner
 
     if content_text:
         question.content = content_text
@@ -670,7 +690,7 @@ def _upsert_one(
         question.chapter = chapter
         question.chapter_name = chapter.name
     elif created:
-        chapter = resolve_or_create_chapter(subject, None)
+        chapter = resolve_or_create_chapter(subject, None, owner=effective_owner)
         question.chapter = chapter
         question.chapter_name = chapter.name
     question.save()
@@ -702,6 +722,7 @@ def upsert_exam_questions(
     paper_category=None,
     paper_sequence=None,
     create_missing_chapter=False,
+    owner=None,
 ):
     """
     按这一张卷 upsert。空切图与空答案不覆盖已有值。
@@ -718,8 +739,10 @@ def upsert_exam_questions(
         backup_default_sqlite()
 
     _reject_workbook_subject(subject_name, subject)
-    subject = subject or resolve_or_create_subject(subject_name)
+    lookup_owner = owner if owner is not None else created_by
+    subject = subject or resolve_or_create_subject(subject_name, owner=lookup_owner)
     _reject_workbook_subject(subject=subject)
+    effective_owner = owner if owner is not None else (getattr(subject, "owner", None) or created_by)
     written = []
     created_ids = []
     created_chapter_ids = []
@@ -741,6 +764,7 @@ def upsert_exam_questions(
                     create_missing_chapter=create_missing_chapter,
                     created_chapter_ids=created_chapter_ids,
                     created_files=created_files,
+                    owner=effective_owner,
                 )
                 written.append(question)
                 images_saved_count += img_cnt
@@ -815,6 +839,7 @@ def intake_exam_questions(
     paper_category=None,
     paper_sequence=None,
     create_missing_chapter=False,
+    owner=None,
 ):
     """
     真题批量录入。默认只 upsert，不切图、不删除。
@@ -844,6 +869,7 @@ def intake_exam_questions(
         paper_category=paper_category,
         paper_sequence=paper_sequence,
         create_missing_chapter=create_missing_chapter,
+        owner=owner,
     )
 
 
@@ -899,11 +925,14 @@ def set_exam_answers(
     paper_category=None,
     paper_sequence=None,
     user=None,
+    owner=None,
 ):
     """只写答案、答案配图、解析、陷阱。按这一张卷定位，命中数不是 1 时整批拒绝。"""
     if backup:
         from exams.services.db_backup import backup_default_sqlite
         backup_default_sqlite()
+
+    effective_owner = owner if owner is not None else user
 
     def apply_fields(question, answer_value, analysis_value, trap_value, answer_image_value, created_files, label):
         changed = []
@@ -939,7 +968,8 @@ def set_exam_answers(
         if question.paper_id:
             return
         category_name, sequence = _category_and_sequence(subject, item_year, item_category, item_sequence)
-        paper = located_paper or _get_paper(subject, category_name, sequence, create=True)
+        paper_owner = getattr(subject, "owner", None) or effective_owner
+        paper = located_paper or _get_paper(subject, category_name, sequence, create=True, owner=paper_owner)
         question.paper = paper
         question.save(update_fields=["paper", "updated_at"])
 
@@ -950,7 +980,7 @@ def set_exam_answers(
                 if subject is None:
                     if not subject_name:
                         raise ExamWriteError("批量更新答案必须指定学科")
-                    subject = resolve_or_create_subject(subject_name)
+                    subject = resolve_or_create_subject(subject_name, owner=effective_owner)
                     _reject_workbook_subject(subject=subject)
                 updated_items = []
                 for item in answers:
@@ -1007,7 +1037,7 @@ def set_exam_answers(
                 if subject is None:
                     if not subject_name:
                         raise ExamWriteError("请提供 question_id，或提供学科与题号")
-                    subject = resolve_or_create_subject(subject_name)
+                    subject = resolve_or_create_subject(subject_name, owner=effective_owner)
                     _reject_workbook_subject(subject=subject)
                 qs, clean_num, located_paper = _answer_queryset(
                     subject,

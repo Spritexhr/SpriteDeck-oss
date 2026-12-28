@@ -2,7 +2,7 @@
   <button
     :type="type"
     :disabled="disabled || loading"
-    class="inline-flex items-center justify-center font-semibold select-none transition-all spring-press disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none"
+    class="inline-flex items-center justify-center font-medium select-none transition-colors spring-press disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none"
     :class="[
       variantClasses[variant],
       sizeClasses[variant === 'pill' ? 'pill' : size],
@@ -48,21 +48,21 @@ withDefaults(
 
 const variantClasses: Record<AppButtonVariant, string> = {
   primary:
-    'bg-apple-blue hover:bg-apple-blue-hover text-white shadow-apple-sm border border-transparent',
+    'bg-ink-primary hover:bg-btn-primary-hover text-surface-canvas dark:bg-dark-ink-primary dark:hover:bg-dark-btn-primary-hover dark:text-dark-surface-sidebar border border-transparent',
   secondary:
-    'bg-white/85 hover:bg-white text-apple-gray-700 hover:text-apple-gray-900 border border-black/[0.08] hover:border-black/[0.15] shadow-apple-sm',
+    'bg-surface-card hover:bg-surface-inset text-ink-primary border border-border-strong dark:bg-dark-surface-card dark:hover:bg-dark-surface-inset dark:text-dark-ink-primary dark:border-dark-border-strong',
   ghost:
-    'bg-transparent hover:bg-black/[0.05] text-apple-gray-600 hover:text-apple-gray-900 border border-transparent',
+    'bg-transparent hover:bg-surface-inset text-ink-secondary hover:text-ink-primary dark:hover:bg-dark-surface-inset dark:text-dark-ink-secondary dark:hover:text-dark-ink-primary border border-transparent',
   danger:
-    'bg-apple-red hover:bg-red-600 text-white shadow-apple-sm border border-transparent',
+    'bg-danger-text hover:opacity-90 text-white border border-transparent',
   pill:
-    'rounded-full bg-white/85 hover:bg-white text-apple-gray-700 hover:text-apple-gray-900 border border-black/[0.08] hover:border-black/[0.15] shadow-apple-sm',
+    'rounded-full bg-surface-card hover:bg-surface-inset text-ink-primary border border-border-strong dark:bg-dark-surface-card dark:hover:bg-dark-surface-inset dark:text-dark-ink-primary dark:border-dark-border-strong',
 }
 
 const sizeClasses: Record<AppButtonSize | 'pill', string> = {
-  xs: 'h-7 px-2.5 text-xs rounded-lg gap-1',
-  sm: 'h-[30px] px-3 text-xs rounded-[10px] gap-1.5',
-  md: 'h-9 px-4 text-[13px] rounded-xl gap-1.5',
+  xs: 'min-h-7 px-2.5 text-xs rounded-md gap-1',
+  sm: 'min-h-8 px-3 text-xs rounded-lg gap-1.5',
+  md: 'min-h-9 px-4 text-sm rounded-lg gap-1.5',
   pill: 'px-3.5 py-1.5 text-xs rounded-full gap-1.5',
 }
 </script>

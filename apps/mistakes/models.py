@@ -133,6 +133,21 @@ class MistakeRecord(models.Model):
         verbose_name="关联真题/题库题目",
         help_text="若为题库中的题目直接关联；若为随手拍/外来题目可留空并在下方自定义输入",
     )
+    cartridge_question = models.ForeignKey(
+        "cartridges.CartridgeReleaseQuestion",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="mistakes",
+        verbose_name="关联卡带快照题目",
+        help_text="错题来自已插卡带时记录其快照外键；拔卡或卸载卡带后仍可通过 question_snapshot 完整读取",
+    )
+    question_snapshot = models.JSONField(
+        "卡带原题保底快照",
+        default=dict,
+        blank=True,
+        help_text="保存卡带原题题干、选项、小问、参考答案、解析、图片路径与来源卡带信息，拔卡永久保底不断链",
+    )
     subject = models.ForeignKey(
         Subject,
         on_delete=models.SET_NULL,

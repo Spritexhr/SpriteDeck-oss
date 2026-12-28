@@ -33,8 +33,16 @@ class MultiUserIsolationTestCase(TestCase):
             defaults={"is_staff": True, "is_superuser": True}
         )
 
-        # 2. 准备公共课程体系基础数据
-        self.subject, _ = Subject.objects.get_or_create(name="考研数学2", defaults={"order": 1})
+        # 2. 创建两个独立普通测试用户
+        self.user_a = User.objects.create_user(username="student_a", password="password_a123")
+        self.user_b = User.objects.create_user(username="student_b", password="password_b123")
+
+        # 3. 准备 User A 的私有课程体系基础数据（完全平等 UGC 隔离）
+        self.subject, _ = Subject.objects.get_or_create(
+            owner=self.user_a,
+            name="考研数学2",
+            defaults={"order": 1},
+        )
         self.chapter, _ = Chapter.objects.get_or_create(
             subject=self.subject,
             name="第一章 函数与极限",
@@ -46,6 +54,7 @@ class MultiUserIsolationTestCase(TestCase):
             defaults={"importance": 5, "frequency": 12}
         )
         self.public_question, _ = ExamQuestion.objects.get_or_create(
+            owner=self.user_a,
             subject=self.subject,
             chapter=self.chapter,
             year=2024,
@@ -57,10 +66,6 @@ class MultiUserIsolationTestCase(TestCase):
                 "analysis": "根据重要极限结论，极限为1。",
             }
         )
-
-        # 3. 创建两个独立普通测试用户
-        self.user_a = User.objects.create_user(username="student_a", password="password_a123")
-        self.user_b = User.objects.create_user(username="student_b", password="password_b123")
 
         # 4. 创建各自的专属 Client
         self.client_a = Client()
@@ -280,13 +285,20 @@ class MultiUserIsolationTestCase(TestCase):
         self.assertEqual(resp_del.status_code, 404)
         self.assertTrue(MindMap.objects.filter(id=map_a.id).exists())
 
-        # 6. 系统考纲导图统计隔离验证：
-        # User A 调阅考纲导图：第一章和 KP 应当显示包含未攻克错题 (1 待攻克)
+        # 6. 私有考纲导图隔离验证（完全平等 UGC）：
+        # User A 调阅自己的考纲导图：第一章和 KP 应当显示包含未攻克错题 (1 待攻克)
         tree_a = self.client_a.get(f"/api/v1/mindmap/tree/?map_id=system-{self.subject.id}").json()["root"]
         self.assertEqual(tree_a["data"]["unresolved_count"], 1)
 
-        # User B 调阅考纲导图：由于 B 并没有此考点的错题，应当显示 0 待攻克！
-        tree_b = self.client_b.get(f"/api/v1/mindmap/tree/?map_id=system-{self.subject.id}").json()["root"]
+        # User B 越权调阅 User A 的考纲导图 -> 404
+        resp_b_tree_a = self.client_b.get(f"/api/v1/mindmap/tree/?map_id=system-{self.subject.id}")
+        self.assertEqual(resp_b_tree_a.status_code, 404)
+
+        # User B 拥有同名私有学科时，其考纲导图待攻克错题为 0
+        sub_b = Subject.objects.create(owner=self.user_b, name="考研数学2", order=1)
+        ch_b = Chapter.objects.create(subject=sub_b, name="第一章 函数与极限", order=1)
+        KnowledgePoint.objects.create(chapter=ch_b, name="等价无穷小替换定理", importance=5, frequency=12)
+        tree_b = self.client_b.get(f"/api/v1/mindmap/tree/?map_id=system-{sub_b.id}").json()["root"]
         self.assertEqual(tree_b["data"]["unresolved_count"], 0)
 
     def test_06_dashboard_and_search_isolation(self):
@@ -382,19 +394,20 @@ class MultiUserIsolationTestCase(TestCase):
         self.assertFalse(mistake_admin.has_change_permission(req, other_mistake))
         self.assertFalse(mistake_admin.has_delete_permission(req, other_mistake))
 
-        # 3. 验证公共学科体系模型 (只读保护)
+        # 3. 验证二元 UGC 学科管理 (允许新增自己的私有学科，禁止越权改删他人学科)
         subject_admin = django_admin.site._registry[Subject]
         self.assertTrue(subject_admin.has_module_permission(req))
         self.assertTrue(subject_admin.has_view_permission(req))
-        self.assertFalse(subject_admin.has_add_permission(req))  # 禁止新增公共学科
-        self.assertFalse(subject_admin.has_change_permission(req, self.subject))  # 禁止修改公共学科
-        self.assertFalse(subject_admin.has_delete_permission(req, self.subject))  # 禁止删除公共学科
+        self.assertTrue(subject_admin.has_add_permission(req))  # 允许新建自己的私有学科
+        self.assertFalse(subject_admin.has_view_permission(req, self.subject))  # 禁止查看他人学科
+        self.assertFalse(subject_admin.has_change_permission(req, self.subject))  # 禁止修改他人学科
+        self.assertFalse(subject_admin.has_delete_permission(req, self.subject))  # 禁止删除他人学科
 
-        # 4. 验证真题题库模型 (公共题库只读 + 允许录入自己的题)
+        # 4. 验证二元 UGC 题库管理 (禁止越权查看/篡改他人题目，允许录入自己的题)
         question_admin = django_admin.site._registry[ExamQuestion]
         self.assertTrue(question_admin.has_module_permission(req))
         self.assertTrue(question_admin.has_view_permission(req))
-        self.assertTrue(question_admin.has_view_permission(req, self.public_question))
+        self.assertFalse(question_admin.has_view_permission(req, self.public_question))  # 他人私有题不可见
         self.assertTrue(question_admin.has_add_permission(req))  # 允许录入新题
-        self.assertFalse(question_admin.has_change_permission(req, self.public_question))  # 禁止篡改公共官方真题
+        self.assertFalse(question_admin.has_change_permission(req, self.public_question))  # 禁止篡改他人题目
 

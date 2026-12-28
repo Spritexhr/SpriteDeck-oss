@@ -121,44 +121,47 @@ def read_image_bytes(image_file):
     return data or b""
 
 
-def resolve_or_create_subject(subject_name=None):
-    """查找或匹配正规考研学科大类 (杜绝将练习册如 660 误建为学科大类)"""
+def resolve_or_create_subject(subject_name=None, owner=None):
+    """查找或匹配正规考研学科大类 (杜绝将练习册如 660 误建为学科大类)；传入 owner 时按私有归属隔离。"""
+    base_qs = Subject.objects.filter(owner=owner) if owner is not None else Subject.objects.all()
+    create_kwargs = {"owner": owner} if owner is not None else {}
+
     if not subject_name:
-        sub = Subject.objects.first()
-        return sub or Subject.objects.create(name="考研数学", code="math")
+        sub = base_qs.first()
+        return sub or Subject.objects.create(name="考研数学", code="math", **create_kwargs)
 
     clean_name = subject_name.strip()
     from apps.questions.paper_assignment import WORKBOOK_SUBJECT_MESSAGE, is_workbook_subject_name
 
     # 练习册名不是学科。考研政治已存在时归回该科目；否则拒绝，避免建成新 Subject。
     if is_workbook_subject_name(clean_name):
-        politics = Subject.objects.filter(name="考研政治").first()
+        politics = base_qs.filter(name="考研政治").first()
         if politics:
             return politics
         raise ValueError(WORKBOOK_SUBJECT_MESSAGE)
 
     # 1. 优先完全精确匹配
-    exact_sub = Subject.objects.filter(name=clean_name).first()
+    exact_sub = base_qs.filter(name=clean_name).first()
     if exact_sub:
         return exact_sub
 
     # 2. 常见练习册与通用学科别名映射到正规考研科目
     if any(k in clean_name for k in ["政治", "思政", "肖1000", "肖秀荣", "1000题", "马原", "毛中特", "史纲", "思修", "新思想"]):
-        sub = Subject.objects.filter(name="考研政治").first()
+        sub = base_qs.filter(name="考研政治").first()
         if sub:
             return sub
     if any(k in clean_name for k in ["英语", "英一", "英二", "阅读理解", "完形"]):
-        sub = Subject.objects.filter(name__icontains="英语").first()
+        sub = base_qs.filter(name__icontains="英语").first()
         if sub:
             return sub
     if "660" in clean_name or "数学" in clean_name or "高数" in clean_name or "线代" in clean_name:
-        sub = Subject.objects.filter(name="考研数学2").first() or Subject.objects.filter(name__icontains="数学").first()
+        sub = base_qs.filter(name="考研数学2").first() or base_qs.filter(name__icontains="数学").first()
         if sub:
             return sub
 
-    sub = Subject.objects.filter(name__icontains=clean_name).first()
+    sub = base_qs.filter(name__icontains=clean_name).first()
     if not sub:
-        sub = Subject.objects.create(name=clean_name, code=f"sub_{uuid.uuid4().hex[:6]}")
+        sub = Subject.objects.create(name=clean_name, code=f"sub_{uuid.uuid4().hex[:6]}", **create_kwargs)
     return sub
 
 
@@ -232,8 +235,9 @@ def _match_named_chapter(subject, clean_name):
     return None
 
 
-def resolve_or_create_chapter(subject, chapter_name=None, *, explicit=False):
-    """查找或在科目下智能匹配标准章节（防止随意生成非标准临时章节）"""
+def resolve_or_create_chapter(subject, chapter_name=None, *, explicit=False, owner=None):
+    """查找或在科目下智能匹配标准章节（防止随意生成非标准临时章节）；兼容传入 owner 参数。"""
+    del owner
     chapter_id = _chapter_id_value(chapter_name)
     if chapter_id is not None:
         chapter = Chapter.objects.filter(subject=subject, pk=chapter_id).first()
@@ -323,9 +327,14 @@ def resolve_or_create_mistake_source(source_id=None, source_name=None, user=None
     target_user = resolve_default_user(user)
 
     if source_id:
-        src = MistakeSource.objects.filter(id=source_id).first()
+        qs = MistakeSource.objects.filter(id=source_id)
+        if target_user:
+            qs = qs.filter(user=target_user)
+        src = qs.first()
         if src:
             return src
+        if not (source_name or "").strip():
+            return None
 
     raw_name = (source_name or "").strip()
     name = raw_name
@@ -585,7 +594,7 @@ def intake_mistake(
             user=target_user,
             subject=subject,
         )
-        source_category = source_obj.name if source_obj else str(raw_source).strip()
+        source_category = source_obj.name if source_obj else (raw_source.strip() if isinstance(raw_source, str) else "")
     else:
         source_obj = None
         source_category = ""
@@ -658,8 +667,8 @@ def intake_mistake(
                 mistake.knowledge_points.set(matched_kps)
 
     # 7. 构建结构化返回
-    admin_mistake_url = f"/admin/exams/mistakerecord/{mistake.id}/change/"
-    admin_question_url = f"/admin/exams/examquestion/{exam_question.id}/change/" if exam_question else None
+    admin_mistake_url = f"/admin/mistakes/mistakerecord/{mistake.id}/change/"
+    admin_question_url = f"/admin/questions/examquestion/{exam_question.id}/change/" if exam_question else None
 
     return {
         "success": True,

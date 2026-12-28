@@ -1,6 +1,6 @@
 <template>
-  <div class="h-[calc(100vh-3.5rem)] flex flex-col relative overflow-hidden -my-5 sm:-my-6 -mx-4 sm:-mx-6 lg:-mx-8">
-    <!-- 阶段 1：导图库引导页（未选导图前不挂载画布） -->
+  <div class="h-full flex flex-col relative overflow-hidden bg-surface-canvas dark:bg-dark-surface-canvas">
+    <!-- 阶段 1：导图库引导页 -->
     <MindMapGallery
       v-if="stage === 'gallery'"
       :subject-chips="subjectChips"
@@ -9,6 +9,7 @@
       :list-loading="listLoading"
       :list-error="listError"
       :gallery-sections="gallerySections"
+      :cartridge-maps="cartridgeMaps"
       @update:subject-filter="subjectFilter = $event"
       @update:gallery-query="galleryQuery = $event"
       @create="openCreateModal"
@@ -19,16 +20,40 @@
 
     <!-- 阶段 2：思维导图画布工作台 -->
     <template v-else>
+      <!-- 卡带只读提示条 + 一键复刻 -->
+      <div
+        v-if="isCurrentCartridgeMap"
+        class="px-4 py-2 bg-surface-inset dark:bg-dark-surface-inset border-b border-border-subtle dark:border-dark-border-subtle flex flex-wrap items-center justify-between gap-2 text-xs shrink-0 z-20"
+      >
+        <div class="flex items-center gap-2 text-ink-primary dark:text-dark-ink-primary font-medium min-w-0">
+          <Layers class="w-4 h-4 text-accent dark:text-accent-dark shrink-0" :stroke-width="1.5" aria-hidden="true" />
+          <span class="truncate">
+            当前为卡带只读快照导图「<span class="font-semibold">{{ currentMapSourceMeta?.cartridge_title || currentMapTitle }}</span>」
+            <template v-if="currentMapSourceMeta?.version"> <span class="font-mono">v{{ currentMapSourceMeta.version }}</span></template>
+            · 画布修改不会保存至原卡带
+          </span>
+        </div>
+        <AppButton
+          v-if="canForkCurrentMap"
+          variant="primary"
+          size="xs"
+          :loading="isForking"
+          @click="handleForkCurrentMap"
+        >
+          复刻为我的导图
+        </AppButton>
+      </div>
+
       <MindMapToolbar
         :current-map-id="currentMapId"
         :current-map-title="currentMapTitle"
-        :is-current-system-map="isCurrentSystemMap"
+        :is-current-system-map="isCurrentSystemMap || isCurrentCartridgeMap"
         :map-select-groups="mapSelectGroups"
         :has-active-node="Boolean(activeNode)"
         :is-root-active="isRootActive"
         :is-saving="isSaving"
         :is-exporting="isExporting"
-        :has-unsaved-changes="hasUnsavedChanges"
+        :has-unsaved-changes="isCurrentCartridgeMap ? false : hasUnsavedChanges"
         :can-undo="canUndo"
         :can-redo="canRedo"
         :current-theme="currentTheme"
@@ -40,8 +65,8 @@
         @create="openCreateModal()"
         @normalize-formulas="handleNormalizeFormulas"
         @delete-map="handleDeleteCurrentMap"
-        @add-child="addChildNode"
-        @add-sibling="addSiblingNode"
+        @add-child="onToolbarMutate('child')"
+        @add-sibling="onToolbarMutate('sibling')"
         @remove-node="handleRemoveNode"
         @undo="undo"
         @redo="redo"
@@ -55,45 +80,44 @@
         @export="handleExportMindMap"
       />
 
-      <!-- 画布主体（底色无缝跟随当前主题） -->
+      <!-- 画布主体 -->
       <div
         class="flex-1 relative w-full h-full overflow-hidden transition-colors duration-300"
         :style="{ backgroundColor: currentThemeMeta.canvasBg }"
       >
-        <!-- simple-mind-map 挂载容器 -->
         <div
           ref="mountRef"
           class="w-full h-full cursor-grab active:cursor-grabbing outline-none select-none"
         ></div>
 
-        <!-- 编辑节点时的顶部实时 LaTeX 预览与快捷公式输入浮条 -->
         <MindMapFormulaEditBar
-          :visible="isEditingNode"
+          :visible="isEditingNode && !isCurrentCartridgeMap"
           :raw-text="editingRawText"
           :is-dark="isDarkTheme"
           @insert="insertLatexSnippet"
         />
 
-        <!-- 加载遮罩 -->
         <div
           v-if="loading"
-          class="absolute inset-0 backdrop-blur-apple flex flex-col items-center justify-center gap-3 z-30"
-          :class="isDarkTheme ? 'bg-[#16191F]/80' : 'bg-white/70'"
+          class="absolute inset-0 backdrop-blur-[2px] flex flex-col items-center justify-center gap-3 z-30"
+          :class="isDarkTheme ? 'bg-[#262624]/85' : 'bg-[#FAF9F5]/85'"
         >
-          <div class="w-8 h-8 rounded-full border-2 border-apple-blue border-t-transparent animate-spin"></div>
+          <div
+            class="w-7 h-7 rounded-full border-2 border-t-transparent animate-spin"
+            :class="isDarkTheme ? 'border-accent-dark' : 'border-accent'"
+          ></div>
           <span
-            class="text-xs font-semibold"
-            :class="isDarkTheme ? 'text-white/80' : 'text-apple-gray-600'"
+            class="text-xs font-medium"
+            :class="isDarkTheme ? 'text-dark-ink-secondary' : 'text-ink-secondary'"
           >
             正在加载思维导图画布与公式字体...
           </span>
         </div>
 
-        <!-- 底部快捷提示、层级展开与缩放浮动控制条 -->
         <MindMapCanvasControls
           :is-dark="isDarkTheme"
           :has-active-node="Boolean(activeNode)"
-          :has-unsaved-changes="hasUnsavedChanges"
+          :has-unsaved-changes="!isCurrentCartridgeMap && hasUnsavedChanges"
           :zoom-display="currentZoomDisplay"
           @open-node-drawer="openActiveNodeDrawer"
           @expand-level="expandToLevel"
@@ -103,7 +127,6 @@
           @fit-view="fitView"
         />
 
-        <!-- 右侧板块错题复盘与动态挂接抽屉 -->
         <MindMapNodeDrawer
           :open="isDrawerOpen"
           :loading="drawerLoading"
@@ -120,7 +143,6 @@
       </div>
     </template>
 
-    <!-- 新建思维导图弹窗 -->
     <MindMapCreateModal
       v-model="showCreateModal"
       :form="newMapForm"
@@ -131,7 +153,6 @@
       @submit="handleCreateMindMapSubmit"
     />
 
-    <!-- 连接错题弹窗 -->
     <MindMapLinkMistakeModal
       v-model="showLinkModal"
       :node-title="selectedNodeData?.raw_text || selectedNodeData?.text || ''"
@@ -145,10 +166,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted, nextTick, watch } from 'vue'
+import { Layers } from 'lucide-vue-next'
 import { api } from '@/api/client'
-import type { MindMapListResponse } from '@/types'
+import { useCartridgesStore } from '@/stores/cartridges'
+import type { MindMapListItem, MindMapListResponse } from '@/types'
 import { useFeedback } from '@/composables/useFeedback'
+import { useTheme } from '@/composables/useTheme'
 import { useMindMapCanvas } from '@/composables/useMindMapCanvas'
 import { useMindMapDrawer } from '@/composables/useMindMapDrawer'
 import {
@@ -159,6 +183,7 @@ import {
   filterGallerySections,
   hydrateTreeForRender,
 } from '@/utils/mindmapFormat'
+import AppButton from '@/components/common/AppButton.vue'
 import MindMapGallery from '@/components/mindmap/MindMapGallery.vue'
 import MindMapToolbar from '@/components/mindmap/MindMapToolbar.vue'
 import MindMapFormulaEditBar from '@/components/mindmap/MindMapFormulaEditBar.vue'
@@ -168,29 +193,32 @@ import MindMapCreateModal, { type NewMindMapForm } from '@/components/mindmap/Mi
 import MindMapLinkMistakeModal from '@/components/mindmap/MindMapLinkMistakeModal.vue'
 
 const { toast, confirmDialog } = useFeedback()
+const { isDark: isGlobalDark } = useTheme()
+const cartridgesStore = useCartridgesStore()
 
-// 阶段与列表状态
 const stage = ref<'gallery' | 'canvas'>('gallery')
 const listLoading = ref(true)
 const listError = ref('')
 const loading = ref(false)
 const isSaving = ref(false)
+const isForking = ref(false)
 const subjectFilter = ref<number | 'all' | 'none'>('all')
 const galleryQuery = ref('')
 
-const mindMapList = ref<MindMapListResponse>({
+const mindMapList = ref<MindMapListResponse & { cartridge_maps?: any[] }>({
   system_maps: [],
   user_maps: [],
+  cartridge_maps: [],
   total_user_maps: 0,
 })
 const currentMapId = ref('')
 const committedMapId = ref('')
 const currentMapTitle = ref('')
 const currentMapSubjectId = ref<number | null>(null)
+const currentMapSourceMeta = ref<any>(null)
 const subjectsList = ref<Array<{ id: number; name: string }>>([])
 const availableChapters = ref<Array<{ id: number; name: string }>>([])
 
-// 新建导图弹窗状态
 const showCreateModal = ref(false)
 const isCreating = ref(false)
 const newMapForm = ref<NewMindMapForm>({
@@ -201,9 +229,16 @@ const newMapForm = ref<NewMindMapForm>({
   chapter_id: null,
 })
 
+const cartridgeMaps = computed<MindMapListItem[]>(() => (mindMapList.value as any).cartridge_maps || [])
 const isCurrentSystemMap = computed(() => String(currentMapId.value).startsWith('system-'))
+const isCurrentCartridgeMap = computed(() => String(currentMapId.value).startsWith('crm-'))
+const canForkCurrentMap = computed(() => {
+  if (!isCurrentCartridgeMap.value) return false
+  const listed = cartridgeMaps.value.find(m => String(m.id) === String(currentMapId.value)) as any
+  const meta = currentMapSourceMeta.value || listed?.source_meta
+  return Boolean(meta?.allow_fork !== false)
+})
 
-// 画布引擎 Composable
 const {
   mountRef,
   currentTheme,
@@ -253,7 +288,6 @@ const {
   onSaveShortcut: () => handleSaveMindMap(),
 })
 
-// 右侧节点抽屉与错题挂接 Composable
 const {
   selectedNodeData,
   isDrawerOpen,
@@ -281,13 +315,18 @@ const {
   handleContainerResize,
 })
 
-// 学科筛选标签与分组计算
 const allSections = computed(() => collectMindMapSections(mindMapList.value))
 const subjectChips = computed(() => buildSubjectChips(allSections.value, mindMapList.value))
 const gallerySections = computed(() =>
   filterGallerySections(allSections.value, subjectFilter.value, galleryQuery.value),
 )
-const mapSelectGroups = computed(() => buildMapSelectGroups(allSections.value))
+const mapSelectGroups = computed(() => {
+  const groups = buildMapSelectGroups(allSections.value)
+  if (cartridgeMaps.value.length > 0) {
+    groups.push({ label: '来自已插卡带（只读）', maps: cartridgeMaps.value })
+  }
+  return groups
+})
 
 function clearGalleryFilter() {
   galleryQuery.value = ''
@@ -303,7 +342,7 @@ async function loadMapList(targetMapId?: string) {
   try {
     listError.value = ''
     if (!targetMapId) listLoading.value = true
-    const res = await api.getMindMapList()
+    const res = await api.getMindMapList(cartridgesStore.scopeQueryParams)
     mindMapList.value = res
     syncSubjectsFromList()
     if (targetMapId) await enterMap(String(targetMapId))
@@ -320,8 +359,17 @@ function destroyMindMap() {
   closeDrawer()
 }
 
+function syncCanvasThemeWithGlobal(dark: boolean) {
+  if (dark && !isDarkTheme.value) {
+    changeTheme('obsidianFocus')
+  } else if (!dark && currentTheme.value === 'obsidianFocus') {
+    changeTheme('appleRainbow')
+  }
+}
+
 async function enterMap(mapId: string) {
   if (!mapId) return
+  syncCanvasThemeWithGlobal(isGlobalDark.value)
   currentMapId.value = mapId
   stage.value = 'canvas'
   await nextTick()
@@ -343,8 +391,16 @@ async function loadMindMapTree(mapId: string) {
     await renderMindMap(res.root, token)
     if (!isCurrentLoad(token) || stage.value !== 'canvas') return
 
+    // 等画布首次重测与居中回调稳定后自适应全景，避免大导图或长分支裁出视口
+    setTimeout(() => {
+      if (isCurrentLoad(token) && stage.value === 'canvas' && hasInstance()) {
+        fitView()
+      }
+    }, 450)
+
     currentMapTitle.value = res.map_info.title
     currentMapSubjectId.value = res.map_info.subject_id || null
+    currentMapSourceMeta.value = (res.map_info as any).source_meta || null
     if (Array.isArray(res.subjects) && res.subjects.length > 0) {
       subjectsList.value = res.subjects
     }
@@ -358,6 +414,7 @@ async function loadMindMapTree(mapId: string) {
       hasUnsavedChanges.value = false
       currentMapId.value = ''
       committedMapId.value = ''
+      currentMapSourceMeta.value = null
       stage.value = 'gallery'
     }
   } finally {
@@ -366,7 +423,7 @@ async function loadMindMapTree(mapId: string) {
 }
 
 async function backToGallery() {
-  if (hasUnsavedChanges.value) {
+  if (hasUnsavedChanges.value && !isCurrentCartridgeMap.value) {
     const confirmed = await confirmDialog({
       title: '放弃未保存的修改？',
       message: '当前思维导图有未保存的修改，离开将丢失修改，是否确定离开？',
@@ -381,12 +438,13 @@ async function backToGallery() {
   currentMapId.value = ''
   committedMapId.value = ''
   currentMapTitle.value = ''
+  currentMapSourceMeta.value = null
   stage.value = 'gallery'
 }
 
 async function onMapSelectChange(nextId: string) {
   currentMapId.value = nextId
-  if (hasUnsavedChanges.value) {
+  if (hasUnsavedChanges.value && !String(committedMapId.value).startsWith('crm-')) {
     const confirmed = await confirmDialog({
       title: '放弃未保存的修改并切换？',
       message: '当前思维导图有未保存的修改，切换将丢失修改，是否确定切换？',
@@ -405,7 +463,20 @@ async function onMapSelectChange(nextId: string) {
   loadMindMapTree(nextId)
 }
 
+function onToolbarMutate(action: 'child' | 'sibling') {
+  if (isCurrentCartridgeMap.value) {
+    toast.info('当前为卡带只读导图，请先点击顶部「复刻为我的导图」后再编辑节点')
+    return
+  }
+  if (action === 'child') addChildNode()
+  else addSiblingNode()
+}
+
 async function handleRemoveNode() {
+  if (isCurrentCartridgeMap.value) {
+    toast.info('当前为卡带只读导图，请先复刻后再编辑')
+    return
+  }
   if (!hasInstance() || !activeNode.value || isRootActive.value) return
   const currentTitle = activeNode.value.nodeData.data.raw_text || activeNode.value.nodeData.data.text
   const confirmed = await confirmDialog({
@@ -421,8 +492,36 @@ async function handleRemoveNode() {
   }
 }
 
+async function handleForkCurrentMap() {
+  const raw = String(currentMapId.value)
+  if (!raw.startsWith('crm-')) return
+  const numId = Number(raw.slice(4))
+  if (!Number.isFinite(numId) || numId <= 0) return
+
+  isForking.value = true
+  try {
+    const res = await cartridgesStore.forkItem('mindmap', numId)
+    cartridgesStore.bumpRevision()
+    toast.success('已复刻为我的可编辑导图')
+    hasUnsavedChanges.value = false
+    if (res?.new_id) {
+      await loadMapList(String(res.new_id))
+    } else {
+      await loadMapList()
+    }
+  } catch (e: any) {
+    toast.error(e?.response?.data?.error || '复刻导图失败，请重试')
+  } finally {
+    isForking.value = false
+  }
+}
+
 async function handleSaveMindMap() {
   if (!hasInstance()) return
+  if (isCurrentCartridgeMap.value) {
+    toast.info('卡带只读导图不允许直接覆盖，请点击顶部「复刻为我的导图」后再保存', 4200)
+    return
+  }
   if (isCurrentSystemMap.value) {
     toast.info('系统默认全景导图由考纲自动生成。如需自定义添加板块或错题，请点击【新建】并选择【从考纲章节导入】。', 4800)
     return
@@ -444,7 +543,7 @@ async function handleSaveMindMap() {
 }
 
 function handleNormalizeFormulas() {
-  if (!hasInstance() || isCurrentSystemMap.value) return
+  if (!hasInstance() || isCurrentSystemMap.value || isCurrentCartridgeMap.value) return
   const updated = normalizeAllNodeFormulas()
   if (updated > 0) {
     toast.success(`已将 ${updated} 个节点的裸公式转为标准 LaTeX，请点击「保存」或按 ⌘S 写入数据库`, 4200)
@@ -464,7 +563,7 @@ async function handleExportMindMap(format: 'png' | 'svg') {
 }
 
 async function handleDeleteCurrentMap() {
-  if (isCurrentSystemMap.value) return
+  if (isCurrentSystemMap.value || isCurrentCartridgeMap.value) return
   const confirmed = await confirmDialog({
     title: `删除思维导图「${currentMapTitle.value}」？`,
     message: '删除后该导图将从导图库移除，可在回收站中找回。',
@@ -510,9 +609,15 @@ async function onNewMapSubjectChange(subId: number | null) {
 async function fetchChaptersForSubject(subId: number) {
   try {
     const meta = await api.getMeta()
-    availableChapters.value = (meta.chapters || []).filter(
-      (ch: any) => ch.subject_id === subId && !ch.parent_id,
-    )
+    availableChapters.value = (meta.chapters || [])
+      .filter(
+        (ch: any) =>
+          String(ch.subject_id) === String(subId) &&
+          !ch.parent_id &&
+          !ch.is_readonly &&
+          typeof ch.id === 'number',
+      )
+      .map((ch: any) => ({ id: Number(ch.id), name: ch.name }))
     if (availableChapters.value.length > 0) {
       newMapForm.value.chapter_id = availableChapters.value[0].id
     }
@@ -543,13 +648,24 @@ async function handleCreateMindMapSubmit() {
   }
 }
 
+watch(isGlobalDark, (dark) => {
+  syncCanvasThemeWithGlobal(dark)
+})
+
+watch(
+  () => cartridgesStore.revision,
+  () => {
+    void loadMapList()
+  },
+)
+
 onMounted(() => {
+  syncCanvasThemeWithGlobal(isGlobalDark.value)
   loadMapList()
 })
 </script>
 
 <style scoped>
-/* 宿主与画布全屏自适应，杜绝尺寸不一致导致的边缘截断撕裂 */
 :deep(.smm-mind-map-container) {
   width: 100% !important;
   height: 100% !important;
@@ -563,7 +679,6 @@ onMounted(() => {
   overflow: visible !important;
 }
 
-/* 允许所有富文本容器溢出可见，防止不同 DPI / 缩放比例下次像素误差切字 */
 :deep(foreignObject),
 :deep(.smm-text-node-wrap) {
   overflow: visible !important;
@@ -571,13 +686,15 @@ onMounted(() => {
 </style>
 
 <style>
-/* 美化挂载于 document.body 的 simple-mind-map 原生编辑框（Apple 聚焦蓝环与柔和投影） */
 .smm-node-edit-wrap {
   border-radius: 10px !important;
   padding: 6px 10px !important;
-  box-shadow: 0 0 0 2px #0071e3, 0 12px 32px rgba(15, 23, 42, 0.18) !important;
+  box-shadow: 0 0 0 2px #BD5836, 0 12px 32px rgba(20, 20, 19, 0.14) !important;
   line-height: 1.55 !important;
   word-break: break-word !important;
   line-break: auto !important;
+}
+.dark .smm-node-edit-wrap {
+  box-shadow: 0 0 0 2px #DE7C5A, 0 16px 40px rgba(0, 0, 0, 0.45) !important;
 }
 </style>

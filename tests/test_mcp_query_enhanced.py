@@ -107,9 +107,10 @@ class TestMCPEnhancedQuery(TransactionTestCase):
         self.assertEqual(aggs["total_count"], 2)
 
     def test_get_detail_public_exam_ignores_created_by(self):
-        """他人录入的真题可看完整记录；他人错题仍被拦截。"""
+        """完全平等 UGC 隔离：自己的真题即使 created_by=admin 也可查看，他人私有题与他人错题均被拦截。"""
         other = User.objects.create_user(username="other_student", password="other_password_123")
-        question = ExamQuestion.objects.create(
+        own_question = ExamQuestion.objects.create(
+            owner=self.user,
             subject=self.subject,
             created_by=self.admin,
             year=2025,
@@ -117,6 +118,15 @@ class TestMCPEnhancedQuery(TransactionTestCase):
             content="2025年第13题题干",
             answer=r"-\frac{1}{4}",
             analysis="k=n 那一项等于 0，补完后分部积分",
+        )
+        other_question = ExamQuestion.objects.create(
+            owner=other,
+            subject=self.subject,
+            created_by=other,
+            year=2025,
+            question_number="14",
+            content="别人的私有真题",
+            answer="B",
         )
         other_mistake = MistakeRecord.objects.create(
             user=other,
@@ -129,17 +139,26 @@ class TestMCPEnhancedQuery(TransactionTestCase):
         res_str = asyncio.run(
             detail_tool.fn(
                 model_name="ExamQuestion",
-                id=question.id,
+                id=own_question.id,
                 fields=["id", "content", "answer", "analysis"],
                 token=self.user_token,
             )
         )
         self.assertNotIn("安全越权拦截", res_str)
         data = json.loads(res_str)
-        self.assertEqual(data["id"], question.id)
+        self.assertEqual(data["id"], own_question.id)
         self.assertEqual(data["content"], "2025年第13题题干")
         self.assertEqual(data["answer"], r"-\frac{1}{4}")
         self.assertIn("分部积分", data["analysis"])
+
+        blocked_q = asyncio.run(
+            detail_tool.fn(
+                model_name="ExamQuestion",
+                id=other_question.id,
+                token=self.user_token,
+            )
+        )
+        self.assertIn("安全越权拦截", blocked_q)
 
         blocked = asyncio.run(
             detail_tool.fn(

@@ -8,6 +8,9 @@ from typing import Dict
 from django.db.models import Model
 
 from exams.models import (
+    Cartridge,
+    CartridgeRelease,
+    CartridgeShareCode,
     Chapter,
     ExamCountdownConfig,
     ExamPaper,
@@ -20,6 +23,7 @@ from exams.models import (
     StudyDailyLog,
     Subject,
     SubjectSpark,
+    UserCartridgeInstall,
 )
 
 # 核心业务模型注册表 (优先匹配与低Token暴露)
@@ -36,4 +40,8 @@ CORE_MODELS: Dict[str, type[Model]] = {
     "StudyDailyLog": StudyDailyLog,
     "SubjectSpark": SubjectSpark,
     "ExamCountdownConfig": ExamCountdownConfig,
+    "Cartridge": Cartridge,
+    "CartridgeRelease": CartridgeRelease,
+    "UserCartridgeInstall": UserCartridgeInstall,
+    "CartridgeShareCode": CartridgeShareCode,
 }

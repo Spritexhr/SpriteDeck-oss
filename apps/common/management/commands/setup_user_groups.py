@@ -1,75 +1,74 @@
 # -*- coding: utf-8 -*-
 """
-Django 管理命令：一键初始化配置用户组与 RBAC 权限 (setup_user_groups)
+Django 管理命令：清理历史废弃用户组并审计二元用户角色 (setup_user_groups)
+
+系统已精简为二元角色模型（超级管理员 / 普通用户），无需再给用户分配三角色用户组。
 用法示例：
-  1. 初始化或同步所有系统预设用户组权限：
+  1. 清理历史废弃用户组并查看当前二元角色分布：
      python manage.py setup_user_groups
-  2. 查看系统当前所有用户组及其权限与成员：
+  2. 查看剩余用户组（通常为空）与角色统计：
      python manage.py setup_user_groups --list
-  3. 将用户加入指定用户组：
-     python manage.py setup_user_groups --assign <username> --group students
-     python manage.py setup_user_groups --assign <username> --group 学科教研组
+  3. 仅开启指定用户的后台登录状态 (is_staff)：
+     python manage.py setup_user_groups --assign <username> --group user
 """
 from django.core.management.base import BaseCommand
+
 from apps.common.services.group_service import (
-    ROLE_GROUPS,
-    setup_all_groups,
     assign_user_to_group,
+    cleanup_legacy_groups,
+    get_binary_role_stats,
     get_groups_summary,
 )
 
 
 class Command(BaseCommand):
-    help = "一键初始化与配置系统用户组与 RBAC 权限体系"
+    help = "清理历史废弃的三角色用户组，并展示管理员/普通用户二元角色状态"
 
     def add_arguments(self, parser):
         parser.add_argument(
             "--list",
             action="store_true",
-            help="列出当前系统所有用户组及其分配的权限与成员清单",
+            help="展示当前二元角色统计及残留用户组清单",
         )
         parser.add_argument(
             "--assign",
             type=str,
             metavar="USERNAME",
-            help="指定要分配权限组的用户名",
+            help="指定用户名（仅在需要时开启 is_staff，不再写入历史用户组）",
         )
         parser.add_argument(
             "--group",
             type=str,
             metavar="GROUP",
-            help="目标用户组名称或代码 (如: students, curriculum_editors, observers)",
+            default="user",
+            help="兼容参数，历史角色均视为普通用户 ('user')",
         )
         parser.add_argument(
             "--no-staff",
             action="store_true",
-            help="分配用户组时不自动授予 is_staff 权限 (默认会自动赋予 is_staff=True 以便访问后台)",
+            help="不自动设置 is_staff=True",
         )
 
     def handle(self, *args, **options):
-        # 1. 查看概览列表模式
         if options["list"]:
-            self.stdout.write(self.style.MIGRATE_HEADING("🔍 当前系统用户组及成员统计："))
+            stats = get_binary_role_stats()
+            self.stdout.write(self.style.MIGRATE_HEADING("🔍 当前系统二元角色统计："))
+            self.stdout.write(
+                f"  总用户数: {stats['total_users']} 人 "
+                f"(活跃: {stats['active_users']} / 超级管理员: {stats['superusers']} / 普通用户: {stats['normal_users']})"
+            )
             summaries = get_groups_summary()
-            for g in summaries:
-                self.stdout.write(
-                    f"  👥 [{g['id']}] {self.style.SUCCESS(g['name'])} "
-                    f"- 权限项: {g['permission_count']} 条, 成员数: {g['member_count']} 人"
-                )
-                if g["members"]:
-                    self.stdout.write(f"     成员名单: {', '.join(g['members'])}")
-                else:
-                    self.stdout.write(self.style.WARNING("     成员名单: (暂无成员)"))
+            if summaries:
+                self.stdout.write(self.style.WARNING("  仍存在的 Django 用户组："))
+                for g in summaries:
+                    self.stdout.write(f"    - [{g['id']}] {g['name']} (成员 {g['member_count']} 人)")
+            else:
+                self.stdout.write(self.style.SUCCESS("  ✅ 无残留废弃用户组"))
             return
 
-        # 2. 分配用户至用户组模式
         if options["assign"]:
             username = options["assign"].strip()
-            group_key = (options.get("group") or "").strip()
-            if not group_key:
-                self.stderr.write(self.style.ERROR("错误: 使用 --assign 时必须同时指定 --group <组名或代码>！"))
-                return
-
+            group_key = (options.get("group") or "user").strip()
             set_staff = not options["no_staff"]
             success, msg = assign_user_to_group(username, group_key, set_staff=set_staff)
             if success:
@@ -78,21 +77,19 @@ class Command(BaseCommand):
                 self.stderr.write(self.style.ERROR(f"❌ {msg}"))
             return
 
-        # 3. 默认模式：初始化/同步全量预设用户组权限
-        self.stdout.write(self.style.MIGRATE_HEADING("🚀 开始初始化/同步系统预设用户组及权限..."))
-        results = setup_all_groups()
-
-        for res in results:
-            status_text = "✨ [新增]" if res["created"] else "🔄 [更新]"
+        self.stdout.write(self.style.MIGRATE_HEADING("🧹 正在清理历史废弃的三角色用户组..."))
+        cleaned = cleanup_legacy_groups()
+        if cleaned["removed_count"]:
             self.stdout.write(
-                f"{status_text} 用户组: {self.style.SUCCESS(res['name'])} ({res['code']})\n"
-                f"   说明: {res['description']}\n"
-                f"   已关联模型权限: {res['assigned_permissions_count']} 项\n"
-                f"   现有组内成员数: {res['member_count']} 人"
-            )
-            if res["missing_permissions"]:
-                self.stdout.write(
-                    self.style.WARNING(f"   ⚠️ 未找到的权限项: {res['missing_permissions']}")
+                self.style.SUCCESS(
+                    f"✅ 已清理 {cleaned['removed_count']} 个废弃用户组: {', '.join(cleaned['removed_names'])}"
                 )
+            )
+        else:
+            self.stdout.write(self.style.SUCCESS("✅ 无需清理，未发现历史废弃用户组。"))
 
-        self.stdout.write(self.style.SUCCESS("\n🎉 用户组及权限体系同步完成！管理员可在 Django 后台便捷分配。"))
+        stats = get_binary_role_stats()
+        self.stdout.write(
+            f"\n当前角色分布：超级管理员 {stats['superusers']} 人 / 普通用户 {stats['normal_users']} 人"
+            f"（普通用户零用户组即可使用全部个人业务与卡带功能）。"
+        )
