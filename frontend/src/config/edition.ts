@@ -29,9 +29,9 @@ export const resolveEditionCopy = (
     return {
       loginSubtitle: '个人智能题库与错题复盘工作台',
       setupSubtitle: '首次启动初始化 · 创建唯一本地账号',
-      loginAccountHint: '单用户模式 · 已关闭公开注册，仅允许唯一账号登录',
+      loginAccountHint: '',
       setupAccountHint: '也可通过环境变量 INIT_ADMIN_USERNAME / INIT_ADMIN_PASSWORD 或 CLI 命令初始化',
-      loginFooterSecurity: '单用户模式 · 个人本地数据存储',
+      loginFooterSecurity: '个人本地数据存储',
       versionBadge: version || 'OSS',
       superuserTooltip: '知识库所有者',
       normalUserTooltip: '本地用户',

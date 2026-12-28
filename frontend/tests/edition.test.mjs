@@ -19,7 +19,8 @@ test('resolveEditionCopy returns multi-user server defaults when single_user_mod
 test('resolveEditionCopy returns single-user oss defaults when single_user_mode is true', () => {
   const copy = resolveEditionCopy(true)
   assert.equal(copy.versionBadge, 'OSS')
-  assert.equal(copy.loginFooterSecurity, '单用户模式 · 个人本地数据存储')
+  assert.equal(copy.loginAccountHint, '')
+  assert.equal(copy.loginFooterSecurity, '个人本地数据存储')
   assert.equal(copy.superuserTooltip, '知识库所有者')
   assert.equal(copy.normalUserTooltip, '本地用户')
   assert.equal(copy.missingAnswerPromptPrefix, '通过 MCP 按本套试卷录入解析：')

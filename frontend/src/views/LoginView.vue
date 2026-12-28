@@ -15,20 +15,10 @@
     <!-- 登录 / 首次初始化暖纸卡片容器 -->
     <div class="w-full max-w-[400px] relative z-10">
       <div class="bg-surface-card dark:bg-dark-surface-card rounded-xl border border-border-subtle dark:border-dark-border-subtle shadow-overlay-light dark:shadow-overlay-dark p-7 sm:p-8 transition-colors">
-        <!-- 头部品牌字标（对齐侧栏星芒徽标 + Newsreader 衬线） -->
+        <!-- 头部品牌字标（滑卡 S 徽标 + Newsreader 衬线） -->
         <div class="text-center space-y-2.5 mb-7">
           <div class="inline-flex items-center justify-center gap-2.5">
-            <svg
-              class="w-7 h-7 text-accent dark:text-accent-dark shrink-0"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M12 2.5l1.95 6.05L19.5 6.5l-2.95 5.5 5.45 2.5-6.05 1.1L17.5 21.5l-5.5-3.45L6.5 21.5l1.55-5.9L2 14.5l5.45-2.5L4.5 6.5l5.55 2.05L12 2.5z"
-                fill="currentColor"
-              />
-            </svg>
+            <BrandMark class="w-7 h-7 text-accent dark:text-accent-dark shrink-0" />
             <h1 class="font-serif text-[26px] font-medium tracking-[-0.02em] text-ink-primary dark:text-dark-ink-primary leading-none">
               SpriteDeck
             </h1>
@@ -161,8 +151,8 @@
         </form>
 
         <!-- 账号模式说明 -->
-        <p class="mt-4 text-center text-xs text-ink-muted dark:text-dark-ink-muted leading-relaxed">
-          {{ isSetupMode ? edition.setupAccountHint : edition.loginAccountHint }}
+        <p v-if="accountHint" class="mt-4 text-center text-xs text-ink-muted dark:text-dark-ink-muted leading-relaxed">
+          {{ accountHint }}
         </p>
 
         <!-- 底部安全与版本信息 -->
@@ -198,6 +188,7 @@ import {
   Sun,
   User,
 } from 'lucide-vue-next'
+import BrandMark from '@/components/common/BrandMark.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useTheme } from '@/composables/useTheme'
 import { getEditionCopy } from '@/config/edition'
@@ -207,6 +198,7 @@ const route = useRoute()
 const authStore = useAuthStore()
 const { isDark, toggleTheme } = useTheme()
 const edition = computed(() => getEditionCopy(authStore.isSingleUserMode))
+const accountHint = computed(() => (isSetupMode.value ? edition.value.setupAccountHint : edition.value.loginAccountHint))
 
 const username = ref('')
 const email = ref('')

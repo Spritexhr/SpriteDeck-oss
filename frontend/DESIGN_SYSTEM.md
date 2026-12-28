@@ -10,7 +10,7 @@
 - **亮暗双模对等（`darkMode: 'class'` + `color-scheme`）**：通过 `useTheme()` 与 `<meta name="color-scheme">` 同步原生控件、滚动条与 Tailwind 暗色 Token，默认跟随系统偏好。
 - **炭黑主按钮 + 陶土强调分工**：
   - 每个主视口唯一实心主操作按钮采用**暖炭黑**（亮色 `#141413` 白字 / 暗色 `#EEECE2` 深炭字，对比度 `> 14:1`）；
-  - **陶土橙**（亮色 `#BD5836` / 暗色 `#DE7C5A`）专用于品牌星芒徽标、焦点环、`accent-color`、热插拔开关、进度条、选中态边框、避坑引文左竖线与今日指示点。
+  - **陶土橙**（亮色 `#BD5836` / 暗色 `#DE7C5A`）专用于品牌滑卡 S 徽标（Monogram S-Deck）、焦点环、`accent-color`、热插拔开关、进度条、选中态边框、避坑引文左竖线与今日指示点。
 - **编辑部三字体层级**：本地打包 `Newsreader Variable`（衬线标题/字标/空态标题）+ `Inter Variable`（人文无衬线导航、控件与正文）+ `JetBrains Mono`（题号、年份、版本、计时器等宽数字 `tabular-nums`）。
 - **无顶栏呼吸壳**：取消 `48px` 全宽硬边框顶栏，搜索 `⌘K` 移至侧栏顶部，账户/亮暗切换/`Admin ↗`/退出登录锚定侧栏底部，主画布右上角仅保留透明无边框的卡槽聚焦与目标日倒计时。
 - **AI 原生只读题库边界**：前端面向刷题、即时自测、收错题、复盘笔记与卡带插拔；不再提供手工新建学科/试卷/录题/编辑题/删除题入口，原始数据维护统一走 AI MCP 通道或 Django Admin（`Admin ↗`）。
@@ -42,7 +42,7 @@
 ### 2.3 强调色与状态色
 | 角色 | 亮色 Token | 暗色 Token | 用途 |
 | :--- | :--- | :--- | :--- |
-| 品牌陶土强调 | `accent` (`#BD5836`) / `accent-hover` (`#A94C2C`) / `accent-subtle` | `accent-dark` (`#DE7C5A`) / `accent-dark-hover` (`#E89071`) / `accent-dark-subtle` | 星芒徽标、焦点环、开关、进度条、选中态、避坑左竖线 |
+| 品牌陶土强调 | `accent` (`#BD5836`) / `accent-hover` (`#A94C2C`) / `accent-subtle` | `accent-dark` (`#DE7C5A`) / `accent-dark-hover` (`#E89071`) / `accent-dark-subtle` | 品牌滑卡 S 徽标（Monogram S-Deck）、焦点环、开关、进度条、选中态、避坑左竖线 |
 | 暖炭主按钮 | `bg-ink-primary text-surface-canvas` | `dark:bg-dark-ink-primary dark:text-dark-surface-sidebar` | 每个视口唯一实心主操作按钮 |
 | 正向/正确 | `status-mounted-text/bg/border`（暖松柏 `#2E6B47`） | `dark-status-mounted-text/bg/border`（`#7AC798`） | 已挂载、已攻克、判题正确 |
 | 提醒/星标 | `status-draft-text/bg/border`（暖赭石 `#9A5B13`） | `dark-status-draft-text/bg/border`（`#E8B268`） | 待更新、草稿、重点星标 |

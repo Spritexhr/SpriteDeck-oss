@@ -17,18 +17,8 @@
         class="flex items-center gap-2 overflow-hidden rounded-lg px-1 py-1 hover:bg-surface-inset/70 dark:hover:bg-dark-surface-inset/70 transition-colors"
         :title="isCollapsed ? 'SpriteDeck 轻灵题库' : undefined"
       >
-        <!-- 极简陶土几何星芒徽标 -->
-        <svg
-          class="w-5 h-5 text-accent dark:text-accent-dark shrink-0"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M12 2.5l1.95 6.05L19.5 6.5l-2.95 5.5 5.45 2.5-6.05 1.1L17.5 21.5l-5.5-3.45L6.5 21.5l1.55-5.9L2 14.5l5.45-2.5L4.5 6.5l5.55 2.05L12 2.5z"
-            fill="currentColor"
-          />
-        </svg>
+        <!-- 极简陶土滑卡 S 品牌徽标 -->
+        <BrandMark class="w-5 h-5 text-accent dark:text-accent-dark shrink-0" />
         <span
           v-if="!isCollapsed"
           class="font-serif text-[17px] font-medium text-ink-primary dark:text-dark-ink-primary tracking-[-0.015em] leading-none truncate"
@@ -286,6 +276,7 @@ import { useCartridgesStore } from '@/stores/cartridges'
 import { useFeedback } from '@/composables/useFeedback'
 import { useTheme } from '@/composables/useTheme'
 import { getEditionCopy } from '@/config/edition'
+import BrandMark from '@/components/common/BrandMark.vue'
 import PomodoroTimer from '@/components/layout/PomodoroTimer.vue'
 
 defineProps<{
