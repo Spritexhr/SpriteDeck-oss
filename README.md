@@ -107,17 +107,21 @@ cd frontend && npm ci && cd ..
 
 > 以下所有截图均基于 `python manage.py seed_demo` 生成的 100% 原创脱敏示例数据截取，不含任何真实真题、教辅内容或个人隐私信息。
 
+### 学习总览（`/`）
+
+![学习总览](docs/screenshots/dashboard.png)
+
+### 双态卡带与 `.spritedeck` 离线包（`/cartridges`）
+
+![卡带中心](docs/screenshots/cartridges.png)
+
 ### 交互式思维导图与公式联动（`/mindmap`）
 
 ![交互式思维导图](docs/screenshots/mindmap.png)
 
-### MCP 智能体协作工作流（Streamable HTTP `/mcp`）
+### 学科笔记单栏阅读器与多维绑定（`/sparks`）
 
-![MCP AI 协作](docs/screenshots/mcp-workflow.png)
-
-### 仪表盘总览（`/`）
-
-![仪表盘总览](docs/screenshots/dashboard.png)
+![学科笔记](docs/screenshots/sparks.png)
 
 ### 错题复盘工坊（`/mistakes`）
 
@@ -126,6 +130,10 @@ cd frontend && npm ci && cd ..
 ### 题库浏览与离线 KaTeX 渲染（`/questions`）
 
 ![题库浏览](docs/screenshots/questions.png)
+
+### MCP 智能体协作工作流（Streamable HTTP `/mcp`）
+
+![MCP AI 协作](docs/screenshots/mcp-workflow.png)
 
 ---
 
