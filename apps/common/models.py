@@ -128,3 +128,27 @@ class AdminSSOTicket(models.Model):
     def __str__(self):
         state = "已消费" if self.used_at else "待消费"
         return f"[{state}] user#{self.user_id} -> {self.next_path}"
+
+
+class MCPAccessToken(models.Model):
+    """用户个人长期 MCP 访问凭证（仅存 SHA-256 哈希，明文仅生成/重置时返回一次）。"""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="mcp_access_token",
+        verbose_name="所属用户",
+    )
+    token_hash = models.CharField("凭证哈希", max_length=64, unique=True, db_index=True)
+    token_prefix = models.CharField("凭证前缀", max_length=24)
+    created_at = models.DateTimeField("创建时间", auto_now_add=True)
+    rotated_at = models.DateTimeField("最近重置时间", auto_now=True)
+    last_used_at = models.DateTimeField("最近使用时间", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "MCP 个人令牌"
+        verbose_name_plural = "MCP 个人令牌"
+        ordering = ["-rotated_at"]
+
+    def __str__(self):
+        return f"{self.user.username} ({self.token_prefix})"

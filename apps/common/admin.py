@@ -9,7 +9,7 @@ from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.utils.html import format_html
 
-from apps.common.models import RecycleBatch, RecycleItem
+from apps.common.models import MCPAccessToken, RecycleBatch, RecycleItem
 from apps.common.services.recycle_service import RecycleError, restore_batch
 from apps.common.services.single_user_service import (
     can_create_more_users,
@@ -164,3 +164,19 @@ class RecycleBatchAdmin(admin.ModelAdmin):
                 )
             except RecycleError as exc:
                 self.message_user(request, f"批次 {batch.pk} 恢复失败：{exc}", messages.ERROR)
+
+
+@admin.register(MCPAccessToken)
+class MCPAccessTokenAdmin(admin.ModelAdmin):
+    """个人 MCP 访问令牌元信息（只读查看，允许管理员删除撤销，绝不存储或暴露明文）。"""
+
+    list_display = ("user", "token_prefix", "created_at", "rotated_at", "last_used_at")
+    search_fields = ("user__username", "token_prefix")
+    list_select_related = ("user",)
+    readonly_fields = ("user", "token_prefix", "token_hash", "created_at", "rotated_at", "last_used_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

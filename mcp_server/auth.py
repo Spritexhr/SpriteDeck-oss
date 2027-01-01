@@ -314,6 +314,31 @@ class MCPAuthManager:
                 with self._lock:
                     session = self._sessions.get(token)
 
+        # 个人持久化令牌 (mcp_pat_...)：直查数据库且不落入内存会话池，保证重置/撤销秒级生效
+        if not session and token.startswith("mcp_pat_"):
+            try:
+                from apps.common.services.mcp_token_service import resolve_user_by_mcp_token
+
+                pat_user = resolve_user_by_mcp_token(token)
+            except Exception as exc:
+                logger.warning("校验个人 MCP 令牌异常: %s", exc)
+                pat_user = None
+            if not pat_user:
+                return None
+            now = datetime.datetime.now()
+            return MCPSession(
+                token=token,
+                user_id=pat_user.id,
+                username=pat_user.username,
+                is_superuser=pat_user.is_superuser,
+                is_staff=pat_user.is_staff,
+                created_at=now,
+                last_activity=now,
+                is_permanent=True,
+                _cached_user=pat_user,
+                _cached_user_ts=0.0,
+            )
+
         with self._lock:
             session = self._sessions.get(token)
             if not session:

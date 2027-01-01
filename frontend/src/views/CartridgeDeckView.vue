@@ -13,7 +13,7 @@
         <template #actions>
           <button
             type="button"
-            @click="importModalOpen = true"
+            @click="guardGuestAction(() => { importModalOpen = true }, '登录后即可导入 .spritedeck 离线卡带包')"
             class="h-8 px-3 rounded-lg bg-surface-card dark:bg-dark-surface-card border border-border-strong dark:border-dark-border-strong hover:bg-surface-inset dark:hover:bg-dark-surface-inset text-xs font-medium text-ink-primary dark:text-dark-ink-primary whitespace-nowrap transition-colors"
           >
             导入离线包
@@ -21,7 +21,7 @@
           <button
             v-if="!isSingleUserMode"
             type="button"
-            @click="redeemModalOpen = true"
+            @click="guardGuestAction(() => { redeemModalOpen = true }, '登录后即可通过分享口令兑换并插入卡带')"
             class="h-8 px-3 rounded-lg bg-surface-card dark:bg-dark-surface-card border border-border-strong dark:border-dark-border-strong hover:bg-surface-inset dark:hover:bg-dark-surface-inset text-xs font-medium text-ink-primary dark:text-dark-ink-primary whitespace-nowrap transition-colors"
           >
             口令兑换
@@ -387,7 +387,16 @@ const authStore = useAuthStore()
 const cartridgesStore = useCartridgesStore()
 const { toast, confirmDialog } = useFeedback()
 const isSingleUserMode = computed(() => authStore.isSingleUserMode)
+const isGuestPreview = computed(() => authStore.isGuestPreview)
 const edition = computed(() => getEditionCopy(isSingleUserMode.value))
+
+function guardGuestAction(action: () => void, message: string): void {
+  if (isGuestPreview.value) {
+    authStore.openGuestAuthPrompt(message, route.fullPath)
+    return
+  }
+  action()
+}
 
 type MainTab = 'slots' | 'catalog' | 'authored'
 const activeTab = ref<MainTab>('slots')
@@ -462,16 +471,21 @@ const mainTabs = computed(() => {
   if (!isSingleUserMode.value) {
     tabs.push({ key: 'catalog', label: '卡带广场', count: catalogItems.value.length, highlight: false })
   }
-  tabs.push({ key: 'authored', label: '卡带工坊', count: cartridgesStore.authored.length, highlight: false })
+  if (!isGuestPreview.value) {
+    tabs.push({ key: 'authored', label: '卡带工坊', count: cartridgesStore.authored.length, highlight: false })
+  }
   return tabs
 })
 
-watch(isSingleUserMode, (single) => {
+watch([isSingleUserMode, isGuestPreview], ([single, guest]) => {
   if (single) {
     authoredVisibilityFilter.value = ''
     if (activeTab.value === 'catalog') {
       activeTab.value = 'slots'
     }
+  }
+  if (guest && activeTab.value === 'authored') {
+    activeTab.value = 'slots'
   }
 })
 
@@ -595,6 +609,7 @@ async function loadSlotsData() {
   try { await cartridgesStore.loadSlots() } catch (err: any) { toast.error(err?.response?.data?.error || '加载卡带盒失败') } finally { loadingSlots.value = false }
 }
 async function loadAuthoredData() {
+  if (isGuestPreview.value) return
   loadingAuthored.value = true
   try { await cartridgesStore.loadAuthored() } catch (err: any) { toast.error(err?.response?.data?.error || '加载我制作的卡带失败') } finally { loadingAuthored.value = false }
 }
@@ -631,21 +646,42 @@ function openPreview(id: number | string, code?: string | null) {
   previewShareCode.value = code || null
   previewOpen.value = true
 }
-function openCreateModal() { editingCartridge.value = null; builderOpen.value = true }
-function openEditModal(item: CartridgeItem) { editingCartridge.value = item; builderOpen.value = true }
-function openShareModal(item: CartridgeItem) { shareTarget.value = item; shareModalOpen.value = true }
+function openCreateModal() {
+  guardGuestAction(() => {
+    editingCartridge.value = null
+    builderOpen.value = true
+  }, '登录后即可制作并发布自己的知识卡带')
+}
+function openEditModal(item: CartridgeItem) {
+  guardGuestAction(() => {
+    editingCartridge.value = item
+    builderOpen.value = true
+  }, '登录后即可编辑自己的卡带配方')
+}
+function openShareModal(item: CartridgeItem) {
+  guardGuestAction(() => {
+    shareTarget.value = item
+    shareModalOpen.value = true
+  }, '登录后即可管理卡带分享口令')
+}
 function openShareById(cartridgeId: number) {
-  const found = cartridgesStore.authored.find(c => c.id === cartridgeId)
-  if (found) { openShareModal(found); return }
-  openPreview(cartridgeId)
+  guardGuestAction(() => {
+    const found = cartridgesStore.authored.find(c => c.id === cartridgeId)
+    if (found) { openShareModal(found); return }
+    openPreview(cartridgeId)
+  }, '登录后即可查看分享口令')
 }
 function openPublishModal(item: CartridgeItem) {
-  publishTarget.value = item
-  publishModalOpen.value = true
+  guardGuestAction(() => {
+    publishTarget.value = item
+    publishModalOpen.value = true
+  }, '登录后即可发布卡带新版本')
 }
 function openExportModal(payload: { id: number; title: string; releaseId?: number | null }) {
-  exportTarget.value = payload
-  exportModalOpen.value = true
+  guardGuestAction(() => {
+    exportTarget.value = payload
+    exportModalOpen.value = true
+  }, '登录后即可导出 .spritedeck 离线卡带包')
 }
 async function handleArchiveImported(result: CartridgeImportCommitResult) {
   await refreshAll()
@@ -659,6 +695,10 @@ async function handleBuilderSaved() { activeTab.value = 'authored'; await refres
 async function handlePreviewInstalled() { await refreshAll(); activeTab.value = 'slots' }
 
 async function handleToggleSlot(slot: CartridgeInstallSlot) {
+  if (isGuestPreview.value) {
+    authStore.openGuestAuthPrompt('登录后即可热插拔并保存自己的卡带盒状态', route.fullPath)
+    return
+  }
   actionBusy.value = true
   const nextState = !slot.is_mounted
   try {
@@ -668,6 +708,10 @@ async function handleToggleSlot(slot: CartridgeInstallSlot) {
   } catch (err: any) { toast.error(err?.response?.data?.error || '插拔切换失败') } finally { actionBusy.value = false }
 }
 async function handleUpgradeSlot(slot: CartridgeInstallSlot) {
+  if (isGuestPreview.value) {
+    authStore.openGuestAuthPrompt('登录后即可升级卡带版本', route.fullPath)
+    return
+  }
   const ok = await confirmDialog({
     title: `升级「${slot.title}」？`,
     message: `将从 v${slot.installed_version} 升级至 v${slot.latest_version}。已收入错题本的题目快照不受影响。`,
@@ -678,6 +722,10 @@ async function handleUpgradeSlot(slot: CartridgeInstallSlot) {
   try { await cartridgesStore.upgradeSlot(slot.slot_id); toast.success(`已升级至 v${slot.latest_version}`) } catch (err: any) { toast.error(err?.response?.data?.error || '升级失败') } finally { actionBusy.value = false }
 }
 async function handleUninstallSlot(slot: CartridgeInstallSlot) {
+  if (isGuestPreview.value) {
+    authStore.openGuestAuthPrompt('登录后即可管理与卸载已安装卡带', route.fullPath)
+    return
+  }
   const ok = await confirmDialog({
     title: `卸载「${slot.title}」？`,
     message: '卸载后该卡带内容将不再出现在工作台中，已收入错题本的题目快照永久保留。',
@@ -702,6 +750,10 @@ function focusCatalogItem(item: CartridgeItem) {
   router.push('/questions')
 }
 async function handleInstallCatalog(item: CartridgeItem) {
+  if (isGuestPreview.value) {
+    authStore.openGuestAuthPrompt('登录后即可一键安装公开卡带到自己的卡带盒', route.fullPath)
+    return
+  }
   actionBusy.value = true
   try {
     if (item.is_installed && item.installed_slot_id && !item.is_mounted) await cartridgesStore.toggleSlot(item.installed_slot_id, true)

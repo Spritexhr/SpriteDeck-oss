@@ -161,24 +161,25 @@ def _client_ip(request: Request) -> str:
 
 
 def _render_result(result: Dict[str, Any]) -> Response:
+    client_name = result.get("client_name") or "AI 客户端"
     if result.get("kind") == "redirect":
         # 不发空的 303。回调页带 X-Frame-Options，内嵌框架里的跳转会被丢掉，表单还停在原地。
-        # 这里把地址交给浏览器自己打开，服务器不去连接 Google。
-        return _bounce(result["location"])
+        # 这里把地址交给浏览器自己打开，服务器不去连接第三方回调域名。
+        return _bounce(result["location"], client_name=client_name)
     return _page(
         _login_html(
             txn=result.get("txn") or "",
-            client_name=result.get("client_name") or "Gemini",
+            client_name=client_name,
             username=result.get("username") or "",
             error=result.get("error") or "",
         )
     )
 
 
-def _bounce(location: str) -> HTMLResponse:
-    """登录成功后的页面。顶层窗口打开 Gemini 传来的回调，失败时页面上还有同一个链接。"""
+def _bounce(location: str, client_name: str = "AI 客户端") -> HTMLResponse:
+    """登录成功后的页面。顶层窗口打开客户端传来的回调，失败时页面上还有同一个链接。"""
     nonce = secrets.token_urlsafe(16)
-    response = HTMLResponse(_bounce_html(location, nonce), status_code=200)
+    response = HTMLResponse(_bounce_html(location, nonce, client_name=client_name), status_code=200)
     response.headers["Cache-Control"] = "no-store"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Content-Security-Policy"] = (
@@ -188,8 +189,9 @@ def _bounce(location: str) -> HTMLResponse:
     return response
 
 
-def _bounce_html(location: str, nonce: str) -> str:
+def _bounce_html(location: str, nonce: str, client_name: str = "AI 客户端") -> str:
     href = escape(location, quote=True)
+    safe_name = escape(client_name or "AI 客户端")
     script_url = json.dumps(location)
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -197,10 +199,10 @@ def _bounce_html(location: str, nonce: str) -> str:
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="refresh" content="0;url={href}">
-  <title>正在返回 Gemini</title>
+  <title>正在返回 {safe_name}</title>
 </head>
 <body>
-  <p>正在返回 Gemini…</p>
+  <p>正在返回 {safe_name}…</p>
   <p><a id="continue" href="{href}" target="_top" rel="noopener">若页面没有跳走，请点这里继续</a></p>
   <script nonce="{escape(nonce)}">
     var url = {script_url};
@@ -237,7 +239,7 @@ def _login_html(txn: str, client_name: str, username: str, error: str) -> str:
         f"""
         <h1>授权访问 轻灵题库 SpriteDeck</h1>
         <p>客户端：{escape(client_name)}</p>
-        <p>登录后服务端会签发访问凭证，Gemini 会在之后的每次调用里带上它。密码只用于这一次校验。</p>
+        <p>登录后服务端会签发访问凭证，{escape(client_name)} 会在之后的每次调用里带上它。密码只用于这一次校验。</p>
         {error_html}
         <form method="post" action="/oauth/authorize" autocomplete="on">
           <input type="hidden" name="txn" value="{escape(txn)}">

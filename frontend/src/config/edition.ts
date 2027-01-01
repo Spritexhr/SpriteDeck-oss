@@ -49,7 +49,7 @@ export const resolveEditionCopy = (
     setupSubtitle: '首次启动初始化 · 创建管理员账号',
     loginAccountHint: '系统已关闭自主注册，账号由管理员在后台统一添加与分配',
     setupAccountHint: '也可通过命令行创建管理员账号',
-    loginFooterSecurity: '多用户私有隔离保护',
+    loginFooterSecurity: '',
     versionBadge: version || 'v1.2.0',
     superuserTooltip: '超级管理员',
     normalUserTooltip: '系统用户',

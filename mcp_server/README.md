@@ -76,7 +76,7 @@
 | **`django_cartridge_manage`** | `action`, `cartridge_id`, `title`, `recipe_items`, `version`, `archive_ref`, `profile`, `mode` | 【卡带制作与离线包】创建/编辑/发版/删除卡带、口令管理，以及 `.spritedeck` 离线包 `inspect_archive`、`import_archive`、`export_archive`（返回短期票据 `download_path`）。 | 登录用户（作者/授权边界） |
 | **`django_cartridge_slot`** | `action`, `slot_id`, `cartridge_id`, `share_code`, `is_mounted`, `item_type`, `item_id` | 【卡带插拔与复刻】安装、兑换、挂载/卸载、升级版本以及将卡带内容复刻至个人库。 | 登录用户（行级隔离） |
 
-> 注：OSS 版通过精简纯 Python 模块 `mcp_server/lecture_export.py` 提供 `GET /exports/{export_id}/{filename}` 短期票据下载（仅允许 `.spritedeck` 离线包，不含 Pandoc 与服务端 `.docx` 讲义导出）；OAuth 2.1 默认白名单已支持 Gemini、ChatGPT、Grok 与 Cursor 官方回调。
+> 注：OSS 版通过精简纯 Python 模块 `mcp_server/lecture_export.py` 提供 `GET /exports/{export_id}/{filename}` 短期票据下载（仅允许 `.spritedeck` 离线包，不含 Pandoc 与服务端 `.docx` 讲义导出）；OAuth 2.1 默认白名单已支持 Gemini、ChatGPT、Claude、Grok、Cursor、VS Code Web、主流桌面协议与 RFC 8252 本机回环。
 
 ### 图片上传工作流（全入口统一支持 + 零 Token 推荐通道）
 
@@ -196,9 +196,13 @@ Gemini 自定义连接器只能填 MCP 网址，以及「其他设置」里的 O
 允许的回调是这些固定地址，其它外站一律拒绝：
 
 - Gemini：`https://oauth-redirect.googleusercontent.com/r/` 与 `/a/`（含 sandbox、test 主机），以及 `https://vertexaisearch.cloud.google.com/oauth-redirect`
+- ChatGPT：`https://chatgpt.com/connector_platform_oauth_redirect` 及 `https://chatgpt.com/connector/oauth/` 前缀
+- Claude：`https://claude.ai/api/mcp/auth_callback`、`https://claude.com/api/mcp/auth_callback`
 - Grok：`https://grok.com/connectors-oauth-exchange-code`（尾部斜杠可有可无）
-- Cursor 云端代理与桌面：`https://www.cursor.com/agents/mcp/oauth/callback`、`cursor://anysphere.cursor-mcp/oauth/callback`、`http://localhost:8787/callback`
-- 本机回环：`http://127.0.0.1`、`http://localhost`、`https://localhost`（任意端口）
+- VS Code Web：`https://vscode.dev/redirect`
+- Cursor 云端代理与桌面：`https://www.cursor.com/agents/mcp/oauth/callback`、`cursor://anysphere.cursor-mcp/oauth/callback`
+- 主流桌面客户端自定义协议：`vscode://`、`vscode-insiders://`、`trae://`、`windsurf://`、`claude://`、`cherrystudio://`
+- 本机回环：`http(s)://127.0.0.1`、`localhost`、`[::1]`（任意端口，覆盖 Claude Code、Cherry Studio、Chatbox、Trae、Windsurf、Cline / Roo Code、Qwen Code CLI、Kimi Code CLI、腾讯 CodeBuddy 等）
 
 授权页的 `form-action` 放行这些主机，避免浏览器拦住登录后的跳转。
 

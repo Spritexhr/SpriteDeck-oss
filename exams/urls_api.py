@@ -12,6 +12,7 @@ urlpatterns = [
     path('auth/register/', views_api.api_auth_register, name='api_auth_register'),
     path('auth/logout/', views_api.api_auth_logout, name='api_auth_logout'),
     path('auth/me/', views_api.api_auth_me, name='api_auth_me'),
+    path('auth/mcp-token/', views_api.api_auth_mcp_token, name='api_auth_mcp_token'),
     path('auth/admin-sso-ticket/', views_api.api_create_admin_sso_ticket, name='api_create_admin_sso_ticket'),
 
     # 卡带系统（发版、插拔、分享口令、复刻）

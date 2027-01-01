@@ -2,6 +2,14 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { api } from '@/api/client'
 import { canAccessAdmin as checkCanAccessAdmin } from '@/utils/adminSso'
+import {
+  DEFAULT_GUEST_PROMPT_MESSAGE,
+  isCaptchaRequired,
+  isGuestPreviewAllowed,
+  isInviteRequired,
+  isRegistrationAllowed,
+  sanitizeRedirectPath,
+} from '@/utils/guestAccess'
 import type { AuthUser, AuthStatus } from '@/types'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -28,6 +36,32 @@ export const useAuthStore = defineStore('auth', () => {
   const isAuthenticated = computed(() => !!sessionToken.value && !!user.value)
   const canAccessAdmin = computed(() => checkCanAccessAdmin(user.value))
   const isSingleUserMode = computed<boolean>(() => authStatus.value?.single_user_mode === true)
+  const guestPreviewEnabled = computed<boolean>(() => isGuestPreviewAllowed(authStatus.value))
+  const registrationEnabled = computed<boolean>(() => isRegistrationAllowed(authStatus.value))
+  const registrationRequiresInvite = computed<boolean>(() => isInviteRequired(authStatus.value))
+  const captchaEnabled = computed<boolean>(() => isCaptchaRequired(authStatus.value))
+  const isGuestPreview = computed<boolean>(() => !isAuthenticated.value && guestPreviewEnabled.value)
+
+  const guestAuthPrompt = ref<{ open: boolean; message: string; redirect: string }>({
+    open: false,
+    message: DEFAULT_GUEST_PROMPT_MESSAGE,
+    redirect: '/',
+  })
+
+  function openGuestAuthPrompt(message?: string, redirect?: string) {
+    guestAuthPrompt.value = {
+      open: true,
+      message: (message || '').trim() || DEFAULT_GUEST_PROMPT_MESSAGE,
+      redirect: sanitizeRedirectPath(redirect),
+    }
+  }
+
+  function closeGuestAuthPrompt() {
+    guestAuthPrompt.value = {
+      ...guestAuthPrompt.value,
+      open: false,
+    }
+  }
 
   function setAuth(token: string, userData: AuthUser) {
     sessionToken.value = token
@@ -95,10 +129,10 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function login(username: string, password: string) {
+  async function login(username: string, password: string, captchaToken?: string) {
     loading.value = true
     try {
-      const res = await api.login(username, password)
+      const res = await api.login(username, password, captchaToken)
       if (res.success && res.user && res.session_id) {
         setAuth(res.session_id, res.user)
         return { success: true, message: res.message || '登录成功' }
@@ -113,7 +147,14 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function register(payload: { username: string; password: string; confirm_password?: string; email?: string }) {
+  async function register(payload: {
+    username: string
+    password: string
+    confirm_password?: string
+    invite_code?: string
+    email?: string
+    captcha_token?: string
+  }) {
     loading.value = true
     try {
       const res = await api.register(payload)
@@ -171,6 +212,14 @@ export const useAuthStore = defineStore('auth', () => {
     authStatus,
     authStatusLoaded,
     isSingleUserMode,
+    guestPreviewEnabled,
+    registrationEnabled,
+    registrationRequiresInvite,
+    captchaEnabled,
+    isGuestPreview,
+    guestAuthPrompt,
+    openGuestAuthPrompt,
+    closeGuestAuthPrompt,
     setAuth,
     clearAuth,
     fetchAuthStatus,

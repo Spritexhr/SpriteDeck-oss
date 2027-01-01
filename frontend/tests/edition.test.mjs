@@ -5,7 +5,7 @@ import { resolveEditionCopy, resolveAdminUrl } from '../src/config/edition.ts'
 test('resolveEditionCopy returns multi-user server defaults when single_user_mode is false', () => {
   const copy = resolveEditionCopy(false)
   assert.equal(copy.versionBadge, 'v1.2.0')
-  assert.equal(copy.loginFooterSecurity, '多用户私有隔离保护')
+  assert.equal(copy.loginFooterSecurity, '')
   assert.equal(copy.superuserTooltip, '超级管理员')
   assert.equal(copy.normalUserTooltip, '系统用户')
   assert.equal(copy.missingAnswerPromptPrefix, '教研人员按这一张卷录入解析：')

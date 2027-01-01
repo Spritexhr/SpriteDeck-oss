@@ -49,10 +49,11 @@ def create_mcp_server() -> MCPServer:
         title="轻灵题库 SpriteDeck",
         description="轻灵题库 SpriteDeck — 自托管智能题库、错题复盘与思维导图 MCP 服务",
         instructions=(
-            "轻灵题库 SpriteDeck（智能题库与错题复盘工作台）。身份来自连接的 Authorization 头（Cursor 直接配置该头；Gemini 网页端完成 OAuth 后携带 Bearer）。"
+            "轻灵题库 SpriteDeck（智能题库与错题复盘工作台）。身份来自连接的 Authorization 头（Cursor / 国产客户端直接配置 Bearer Token；支持 OAuth 2.1 的网页端或桌面端完成授权后携带 Bearer）。"
             "不要在参数里传 token、账号或密码。\n"
             "查题用 django_query，看完整字段用 django_get_detail，字段名先用 django_describe_model。\n"
             "录错题用 django_intake_mistake，录真题用 django_intake_exam_paper，改答案用 django_set_question_answer。\n"
+            "复习讲义不走服务端导出：请直接查询题库/错题数据后由 AI 按需排版生成。\n"
             "图片上传：所有含图片的工具均支持 upload://<ticket>/<file_id>、Base64 Data URI 与媒体库相对路径。"
             "高清原图、批量真题切图或 .zip 切图包严禁硬塞超长 Base64，请先调 django_create_upload_session 生成上传链接发给用户"
             "（本地脚本也可用 Bearer 直接 POST /uploads），再用 django_inspect_upload_session 拿到 upload:// 短引用后绑定入库。\n"

@@ -806,6 +806,30 @@ export interface AuthStatus {
   max_users: number
   initialized: boolean
   allow_setup: boolean
+  guest_preview_enabled?: boolean
+  registration_enabled?: boolean
+  registration_requires_invite?: boolean
+  captcha_enabled?: boolean
+}
+
+export interface CaptchaChallengeResponse {
+  success: boolean
+  challenge_id: string
+  bg_image: string
+  piece_image: string
+  width: number
+  height: number
+  piece_width: number
+  expires_in: number
+}
+
+export interface CaptchaVerifyResponse {
+  success: boolean
+  captcha_token?: string
+  expires_in?: number
+  code?: string
+  message?: string
+  refresh_required?: boolean
 }
 
 export interface LoginResponse {
@@ -813,5 +837,25 @@ export interface LoginResponse {
   message?: string
   user?: AuthUser
   session_id?: string
+}
+
+export interface McpTokenStatusResponse {
+  success: boolean
+  mcp_url: string
+  has_token: boolean
+  token_prefix: string
+  created_at: string | null
+  rotated_at: string | null
+  last_used_at: string | null
+}
+
+export interface McpTokenRotateResponse extends McpTokenStatusResponse {
+  token: string
+  message?: string
+}
+
+export interface McpTokenRevokeResponse extends McpTokenStatusResponse {
+  revoked: boolean
+  message?: string
 }
 

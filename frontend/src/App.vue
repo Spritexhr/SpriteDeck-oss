@@ -1,6 +1,6 @@
 <template>
   <!-- 独立认证全屏布局 (登录页) -->
-  <div v-if="isAuthPage" class="h-screen w-screen overflow-hidden">
+  <div v-if="isAuthPage" class="min-h-screen w-full overflow-y-auto">
     <router-view />
   </div>
 
@@ -13,6 +13,7 @@
       @close="sidebarOpen = false"
       @toggle-collapse="toggleSidebarCollapse"
       @open-search="openSearchModal"
+      @open-mcp="openMcpModal"
     />
 
     <!-- 移动端侧边栏遮罩 -->
@@ -33,6 +34,32 @@
         @toggle-collapse="toggleSidebarCollapse"
         @open-search="openSearchModal"
       />
+
+      <!-- 公共只读预览模式顶部提示条 -->
+      <div
+        v-if="authStore.isGuestPreview"
+        role="status"
+        class="shrink-0 mx-4 sm:mx-6 lg:mx-10 mt-3 px-3.5 py-2 rounded-lg bg-surface-card dark:bg-dark-surface-card border border-border-subtle dark:border-dark-border-subtle border-l-2 border-l-accent dark:border-l-accent-dark flex flex-wrap items-center justify-between gap-2 text-xs"
+      >
+        <span class="text-ink-secondary dark:text-dark-ink-secondary">
+          当前为公共只读预览模式 · 可自由体验题库、导图与示范卡带，登录后保存个人进度
+        </span>
+        <div class="flex items-center gap-2 shrink-0">
+          <router-link
+            v-if="authStore.registrationEnabled"
+            :to="buildAuthLocation('register', route.fullPath)"
+            class="h-7 px-2.5 rounded-md bg-ink-primary hover:bg-btn-primary-hover dark:bg-dark-ink-primary dark:hover:bg-dark-btn-primary-hover text-surface-canvas dark:text-dark-surface-sidebar font-medium inline-flex items-center transition-colors whitespace-nowrap"
+          >
+            {{ authStore.registrationRequiresInvite ? '邀请码注册' : '立即注册' }}
+          </router-link>
+          <router-link
+            :to="buildAuthLocation('login', route.fullPath)"
+            class="h-7 px-2.5 rounded-md border border-border-strong dark:border-dark-border-strong bg-surface-card dark:bg-dark-surface-card hover:bg-surface-inset dark:hover:bg-dark-surface-inset text-ink-primary dark:text-dark-ink-primary font-medium inline-flex items-center transition-colors whitespace-nowrap"
+          >
+            登录
+          </router-link>
+        </div>
+      </div>
 
       <!-- 主视图路由区域（全高工作台路由采用无外边距停靠布局） -->
       <main
@@ -323,6 +350,8 @@
 
   <!-- 全局轻反馈 Toast 与 Apple 毛玻璃确认弹窗 -->
   <AppFeedbackHost />
+  <GuestAuthPromptModal />
+  <McpConnectModal :open="mcpModalOpen" @close="mcpModalOpen = false" />
 </template>
 
 <script setup lang="ts">
@@ -331,10 +360,13 @@ import { useRouter, useRoute } from 'vue-router'
 import { api } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { usePomodoroStore } from '@/stores/pomodoro'
+import { GUEST_AUTH_EVENT, buildAuthLocation } from '@/utils/guestAccess'
 import type { GlobalSearchResults } from '@/types'
 import AppNavbar from '@/components/layout/AppNavbar.vue'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
 import AppFeedbackHost from '@/components/common/AppFeedbackHost.vue'
+import GuestAuthPromptModal from '@/components/common/GuestAuthPromptModal.vue'
+import McpConnectModal from '@/components/common/McpConnectModal.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -346,6 +378,7 @@ const isFullBleedRoute = computed(() => FULL_BLEED_ROUTE_NAMES.has(String(route.
 const sidebarOpen = ref(false)
 const sidebarCollapsed = ref(localStorage.getItem('sidebar_collapsed') === 'true')
 const searchOpen = ref(false)
+const mcpModalOpen = ref(false)
 const searchQuery = ref('')
 const searchLoading = ref(false)
 const searchInputRef = ref<HTMLInputElement | null>(null)
@@ -361,6 +394,14 @@ function openSearchModal() {
   nextTick(() => {
     searchInputRef.value?.focus()
   })
+}
+
+function openMcpModal() {
+  if (!authStore.isAuthenticated) {
+    authStore.openGuestAuthPrompt('注册并登录后即可获取专属 MCP 接入地址与个人令牌', route.fullPath)
+    return
+  }
+  mcpModalOpen.value = true
 }
 
 let searchTimer: any = null
@@ -573,9 +614,16 @@ function handleKeydown(e: KeyboardEvent) {
   } else if ((e.metaKey || e.ctrlKey) && (e.key === 'b' || e.key === 'B')) {
     e.preventDefault()
     toggleSidebarCollapse()
+  } else if (e.key === 'Escape' && mcpModalOpen.value) {
+    mcpModalOpen.value = false
   } else if (e.key === 'Escape' && searchOpen.value) {
     searchOpen.value = false
   }
+}
+
+function handleGuestAuthEvent(e: Event) {
+  const detail = (e as CustomEvent<{ message?: string; redirect?: string }>).detail
+  authStore.openGuestAuthPrompt(detail?.message, detail?.redirect || route.fullPath)
 }
 
 watch(
@@ -590,12 +638,14 @@ watch(
 
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
+  window.addEventListener(GUEST_AUTH_EVENT, handleGuestAuthEvent)
   authStore.ensureAuthStatus()
   pomodoroStore.init()
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener(GUEST_AUTH_EVENT, handleGuestAuthEvent)
   pomodoroStore.dispose()
 })
 </script>

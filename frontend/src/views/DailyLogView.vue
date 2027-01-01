@@ -1,5 +1,40 @@
 <template>
-  <div class="max-w-6xl mx-auto space-y-5 pb-8">
+  <div v-if="authStore.isGuestPreview" class="max-w-4xl mx-auto space-y-5 pb-8">
+    <PageHeader
+      title="学习日志"
+      subtitle="番茄专注计时、阶段时长统计与每日复习随笔"
+    />
+    <GlassCard padding="lg" class="text-center space-y-4 py-12">
+      <div class="w-11 h-11 rounded-xl bg-surface-inset dark:bg-dark-surface-inset border border-border-subtle dark:border-dark-border-subtle inline-flex items-center justify-center mx-auto">
+        <BookOpen class="w-5 h-5 text-accent dark:text-accent-dark" :stroke-width="1.5" aria-hidden="true" />
+      </div>
+      <div class="space-y-1.5 max-w-md mx-auto">
+        <h2 class="font-serif text-xl font-medium text-ink-primary dark:text-dark-ink-primary">
+          学习日志属于个人专属记录
+        </h2>
+        <p class="text-xs sm:text-sm text-ink-secondary dark:text-dark-ink-secondary leading-relaxed">
+          公共只读预览模式已隐藏日记与专注统计。登录或凭邀请码注册后，即可开启番茄钟自动汇总与每日复盘随笔。
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+        <router-link
+          v-if="authStore.registrationEnabled"
+          :to="buildAuthLocation('register', '/daily-log')"
+          class="apple-btn-primary !h-9 px-4 text-xs sm:text-sm inline-flex items-center"
+        >
+          {{ authStore.registrationRequiresInvite ? '凭邀请码注册' : '立即注册' }}
+        </router-link>
+        <router-link
+          :to="buildAuthLocation('login', '/daily-log')"
+          class="h-9 px-4 rounded-lg border border-border-strong dark:border-dark-border-strong bg-surface-card dark:bg-dark-surface-card hover:bg-surface-inset dark:hover:bg-dark-surface-inset text-xs sm:text-sm font-medium text-ink-primary dark:text-dark-ink-primary inline-flex items-center transition-colors"
+        >
+          已有账号，去登录
+        </router-link>
+      </div>
+    </GlassCard>
+  </div>
+
+  <div v-else class="max-w-6xl mx-auto space-y-5 pb-8">
     <!-- 编辑部衬线页头 -->
     <PageHeader
       title="学习日志"
@@ -341,6 +376,8 @@
 import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { Clock, Calendar, Check, AlertCircle, Search, X, BookOpen, PenLine } from 'lucide-vue-next'
 import { api, buildAuthHeaders } from '@/api/client'
+import { useAuthStore } from '@/stores/auth'
+import { buildAuthLocation } from '@/utils/guestAccess'
 import type { StudyDailyLog, StudyTimeStats, SubjectMinutes } from '@/types'
 import { resolveSubjectColorClass } from '@/utils/pomodoroSubjects'
 import PageHeader from '@/components/common/PageHeader.vue'
@@ -361,6 +398,7 @@ const PAGE_SIZE = 30
 const AUTOSAVE_MS = 800
 const SEARCH_MS = 300
 const todayStr = getLocalDateString()
+const authStore = useAuthStore()
 
 const logsReady = ref(false)
 const switchingDate = ref(false)
@@ -709,6 +747,7 @@ function onContentBlur() {
 
 /** 离开页面时把未提交正文发出去。先中止可能更旧的在途请求，避免后写的字被盖掉。 */
 function keepaliveSave() {
+  if (authStore.isGuestPreview) return
   clearSaveTimer()
   saveAbort?.abort()
   saveAbort = null
@@ -726,6 +765,7 @@ function keepaliveSave() {
 
 // 回到页面或番茄钟完成一轮后静默刷新：只更新统计和列表，不覆盖正在编辑的正文
 async function refreshQuietly() {
+  if (authStore.isGuestPreview) return
   await fetchStats()
   try {
     const params: Record<string, any> = { page: 1, page_size: PAGE_SIZE }
@@ -843,6 +883,7 @@ watch(() => form.content, () => {
 })
 
 onMounted(async () => {
+  if (authStore.isGuestPreview) return
   window.addEventListener('keydown', handleKeydown)
   window.addEventListener(POMODORO_RECORDED_EVENT, refreshQuietly)
   document.addEventListener('visibilitychange', onVisibility)
@@ -852,6 +893,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  if (authStore.isGuestPreview) return
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener(POMODORO_RECORDED_EVENT, refreshQuietly)
   document.removeEventListener('visibilitychange', onVisibility)

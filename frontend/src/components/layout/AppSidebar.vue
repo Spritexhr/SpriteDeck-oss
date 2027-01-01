@@ -167,9 +167,31 @@
             {{ authStore.user.username }}
           </span>
         </div>
+        <div
+          v-else-if="authStore.isGuestPreview"
+          class="flex items-center gap-1.5 min-w-0 flex-1"
+        >
+          <router-link
+            :to="buildAuthLocation('login', route.fullPath)"
+            class="h-7 px-2.5 rounded-md bg-ink-primary hover:bg-btn-primary-hover dark:bg-dark-ink-primary dark:hover:bg-dark-btn-primary-hover text-surface-canvas dark:text-dark-surface-sidebar text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+          >
+            <LogIn class="w-3.5 h-3.5 shrink-0" :stroke-width="1.5" aria-hidden="true" />
+            <span>{{ authStore.registrationEnabled ? '登录 / 注册' : '登录' }}</span>
+          </router-link>
+        </div>
         <div v-else class="flex-1"></div>
 
         <div class="flex items-center gap-0.5 shrink-0">
+          <button
+            type="button"
+            @click="blurOnPointerClick($event); $emit('open-mcp')"
+            aria-label="AI MCP 接入"
+            title="AI MCP 接入与个人令牌"
+            class="w-7 h-7 rounded-md text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary hover:bg-surface-inset dark:hover:bg-dark-surface-inset inline-flex items-center justify-center transition-colors"
+          >
+            <Plug class="w-4 h-4" :stroke-width="1.5" aria-hidden="true" />
+          </button>
+
           <button
             type="button"
             @click="blurOnPointerClick($event); toggleTheme()"
@@ -212,6 +234,16 @@
       <div v-else class="flex flex-col items-center gap-1 pt-1">
         <button
           type="button"
+          @click="blurOnPointerClick($event); $emit('open-mcp')"
+          aria-label="AI MCP 接入"
+          title="AI MCP 接入与个人令牌"
+          class="w-8 h-8 rounded-md text-ink-secondary dark:text-dark-ink-secondary hover:text-ink-primary dark:hover:text-dark-ink-primary hover:bg-surface-inset dark:hover:bg-dark-surface-inset inline-flex items-center justify-center transition-colors"
+        >
+          <Plug class="w-4 h-4" :stroke-width="1.5" aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
           @click="blurOnPointerClick($event); toggleTheme()"
           :aria-label="isDark ? '切换为亮色模式' : '切换为暗色模式'"
           :title="isDark ? '切换为亮色模式' : '切换为暗色模式'"
@@ -244,6 +276,16 @@
         >
           <LogOut class="w-4 h-4" :stroke-width="1.5" aria-hidden="true" />
         </button>
+
+        <router-link
+          v-else-if="authStore.isGuestPreview"
+          :to="buildAuthLocation('login', route.fullPath)"
+          class="w-8 h-8 rounded-md text-ink-primary dark:text-dark-ink-primary bg-surface-inset dark:bg-dark-surface-inset hover:bg-border-subtle dark:hover:bg-dark-border-subtle inline-flex items-center justify-center transition-colors"
+          :title="authStore.registrationEnabled ? '登录 / 注册' : '登录'"
+          :aria-label="authStore.registrationEnabled ? '登录或注册' : '登录'"
+        >
+          <LogIn class="w-4 h-4" :stroke-width="1.5" aria-hidden="true" />
+        </router-link>
       </div>
     </div>
   </aside>
@@ -260,12 +302,14 @@ import {
   FileText,
   Layers,
   LayoutGrid,
+  LogIn,
   LogOut,
   Moon,
   Network,
   Package,
   PanelLeftClose,
   PanelLeftOpen,
+  Plug,
   Search,
   Sun,
   X,
@@ -276,6 +320,7 @@ import { useCartridgesStore } from '@/stores/cartridges'
 import { useFeedback } from '@/composables/useFeedback'
 import { useTheme } from '@/composables/useTheme'
 import { getEditionCopy } from '@/config/edition'
+import { buildAuthLocation } from '@/utils/guestAccess'
 import BrandMark from '@/components/common/BrandMark.vue'
 import PomodoroTimer from '@/components/layout/PomodoroTimer.vue'
 
@@ -288,6 +333,7 @@ const emit = defineEmits<{
   (e: 'close'): void
   (e: 'toggle-collapse'): void
   (e: 'open-search'): void
+  (e: 'open-mcp'): void
 }>()
 
 // 仅在真实指针点击时主动失焦，防止 SPA 无刷新切换后焦点停留在侧栏链接上并触发残留焦点框；

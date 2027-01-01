@@ -206,6 +206,54 @@ def api_auth_me(request):
 
 
 
+@csrf_exempt
+@require_http_methods(["GET", "POST", "DELETE"])
+def api_auth_mcp_token(request):
+    """
+    个人持久化 MCP Bearer Token 管理接口（仅限已登录账号）：
+    - GET: 返回 MCP 地址与当前令牌元信息（不含明文）
+    - POST: 生成或重置唯一长期令牌（明文仅此次返回）
+    - DELETE: 撤销当前用户的个人令牌
+    """
+    from apps.common.services.mcp_token_service import (
+        get_mcp_token_status,
+        is_guest_or_ineligible_user,
+        revoke_mcp_token,
+        rotate_mcp_token,
+    )
+
+    user = getattr(request, "user", None)
+    if is_guest_or_ineligible_user(user, request=request):
+        return JsonResponse(
+            {
+                "success": False,
+                "code": "unauthorized",
+                "detail": "请先登录以管理 MCP 接入令牌",
+            },
+            status=401,
+        )
+
+    if request.method == "GET":
+        return JsonResponse(get_mcp_token_status(user))
+
+    if request.method == "POST":
+        raw_token, _record = rotate_mcp_token(user)
+        payload = get_mcp_token_status(user)
+        payload.update({
+            "token": raw_token,
+            "message": "已生成新的个人 MCP Token，明文仅本次显示，请妥善保存",
+        })
+        return JsonResponse(payload, status=201)
+
+    revoked = revoke_mcp_token(user)
+    payload = get_mcp_token_status(user)
+    payload.update({
+        "revoked": revoked,
+        "message": "已撤销个人 MCP Token" if revoked else "当前没有可撤销的令牌",
+    })
+    return JsonResponse(payload)
+
+
 @require_http_methods(["GET"])
 def api_health(request):
     """系统健康检查探针 (带轻量级 DB 连通性探测，用于 Docker Compose 探活)"""

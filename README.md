@@ -21,7 +21,7 @@
 - **暖纸衬线设计系统与深浅主题**：全新轻灵题库视觉语言、离线字体与自动/手动深浅主题切换，全离线 KaTeX / MathJax + `mhchem` 化学式原生渲染。
 - **交互式思维导图 & 错题联动**：内置 4 套主题与 4 种布局，支持裸写工程公式自动规范化与知识点节点待攻克错题聚合。
 - **学习日记、番茄钟与回收站**：内置每日专注记录、番茄钟自动汇总与原子化回收站批次恢复，降低误删风险。
-- **原生 MCP AI 协作中枢**：独立提供 Streamable HTTP (`/mcp`)、兼容 SSE (`/sse`)、OAuth 2.1 (PKCE，支持 ChatGPT / Gemini / Cursor 回调)、短期图片上传票据 (`/uploads`)、`.spritedeck` 离线包短期票据下载 (`/exports`) 及卡带管理工具。
+- **原生 MCP AI 协作中枢**：独立提供 Streamable HTTP (`/mcp`)、兼容 SSE (`/sse`)、OAuth 2.1 (PKCE，支持 ChatGPT / Gemini / Claude / Grok / Cursor / VS Code Web / 本机回环与主流桌面协议回调)、个人持久化 Bearer Token 管理弹窗（支持豆包、阿里百炼、腾讯元宝智能体、扣子 Coze 等自定义 Header 平台）、短期图片上传票据 (`/uploads`)、`.spritedeck` 离线包短期票据下载 (`/exports`) 及卡带管理工具。
 - **严格单用户自托管与二元权限模型**：默认 `SINGLE_USER_MODE=true` / `MAX_USERS=1` 关闭公开注册，前端支持 60 秒一次性 SSO 票据自动免密登录 Django Admin，精简单用户卡带界面与二元角色后台。
 
 ---
@@ -38,7 +38,7 @@
 | **隐私与数据主权** | 强绑定厂商云端与订阅 | 云端托管或需自建同步 | 100% 本地/自托管，SQLite + 媒体目录归你所有，无埋点 |
 | **导出与二次排版** | 受限于固定 PDF 模板 | 格式各异，Word 公式易崩坏 | AI 客户端按需拉取并净化下划线/公式后输出 Markdown / Word / PDF |
 
-> 注：开源版刻意保持轻量化，移除了服务端 `pandoc` 依赖。需要打印讲义时，推荐使用 MCP 让 AI 客户端读取题目并按 [exam-docx-export](.agents/skills/exam-docx-export/SKILL.md) 规范直接排版输出。
+> 注：本开源版不包含服务端 `pandoc` 或 `.docx` 讲义导出功能。需要复习讲义时，直接通过 MCP 让 AI 客户端读取题库数据按需排版生成即可。
 
 ---
 
@@ -166,12 +166,12 @@ claude mcp add --transport http spritedeck \
 
 ### 3. Gemini / ChatGPT 网页端 / 无自定义请求头客户端
 
-内置 **OAuth 2.1 授权码 + PKCE** 支持（默认白名单已放行 Gemini、ChatGPT、Grok 与 Cursor 官方回调）：在 `.env` 配置 `MCP_PUBLIC_BASE_URL` 与 `MCP_HTTPS_HOSTS`，通过预设 `MCP_OAUTH_CLIENT_ID` / `MCP_OAUTH_CLIENT_SECRET` 或 `POST /oauth/register` 动态注册即可连接（详见 [mcp_server/README.md](mcp_server/README.md#gemini-网页端)）。
+内置 **OAuth 2.1 授权码 + PKCE** 支持（默认白名单已放行 Gemini、ChatGPT、Claude、Grok、Cursor、VS Code Web、主流桌面协议如 `vscode://` / `trae://` / `windsurf://` / `claude://` / `cherrystudio://`，以及 RFC 8252 本机回环地址）：在 `.env` 配置 `MCP_PUBLIC_BASE_URL` 与 `MCP_HTTPS_HOSTS`，通过预设 `MCP_OAUTH_CLIENT_ID` / `MCP_OAUTH_CLIENT_SECRET` 或 `POST /oauth/register` 动态注册即可连接；对于不支持 OAuth 的国产平台（豆包、阿里百炼、腾讯智能体、扣子 Coze 等），可直接在工作台侧栏「AI MCP 接入」弹窗一键生成个人专属 Bearer Token（仅存哈希，可随时重置/撤销）。详见 [mcp_server/README.md](mcp_server/README.md)。
 
 ### 4. 图片上传与 `.spritedeck` 离线包传输通道
 
 - **图片上传（零 Token 推荐）**：调用 `django_create_upload_session` 生成 30 分钟短期上传页（支持拖拽多图与 `.zip` 切图包），再用 `django_inspect_upload_session` 获取 `upload://<ticket>/<file_id>`；CLI/IDE 可直接 `POST /uploads`（`multipart/form-data`）；单张小图支持 Base64 Data URI 兜底。
-- **`.spritedeck` 离线包导入导出**：通过 `django_cartridge_manage` 支持 `inspect_archive`、`import_archive` 与 `export_archive`（返回 `/exports/<export_id>/<filename>` 30 分钟短期下载票据；OSS 版仍保持零 Pandoc、不含服务端 `.docx` 讲义导出）。
+- **`.spritedeck` 离线包导入导出**：通过 `django_cartridge_manage` 支持 `inspect_archive`、`import_archive` 与 `export_archive`（返回 `/exports/<export_id>/<filename>` 30 分钟短期下载票据；仅用于 `.spritedeck` 离线包，不含服务端 `.docx` 讲义导出）。
 
 ---
 

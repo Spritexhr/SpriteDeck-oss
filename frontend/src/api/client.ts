@@ -20,7 +20,12 @@ import type {
   MindMapCandidateMistake,
   AuthUser,
   AuthStatus,
+  CaptchaChallengeResponse,
+  CaptchaVerifyResponse,
   LoginResponse,
+  McpTokenStatusResponse,
+  McpTokenRotateResponse,
+  McpTokenRevokeResponse,
   Subject,
   Chapter,
   PaperCategoryItem,
@@ -42,6 +47,7 @@ import type {
 } from '@/types'
 import { resolveAdminUrl } from '@/config/edition'
 import { openAdminWithSso } from '@/utils/adminSso'
+import { GUEST_AUTH_EVENT, isGuestReadonlyError } from '@/utils/guestAccess'
 import {
   ARCHIVE_EXTENSION,
   MAX_ARCHIVE_SIZE_BYTES,
@@ -95,6 +101,14 @@ http.interceptors.response.use(
   error => {
     if (error.response && error.response.status === 401) {
       const url = error.config?.url || ''
+      if (isGuestReadonlyError(error.response.status, error.response.data)) {
+        if (typeof window !== 'undefined') {
+          const detail = error.response.data?.detail || ''
+          const redirect = window.location.pathname + window.location.search
+          window.dispatchEvent(new CustomEvent(GUEST_AUTH_EVENT, { detail: { message: detail, redirect } }))
+        }
+        return Promise.reject(error)
+      }
       // 若非登录、注册、初始化或状态接口本身报错，则清理状态并跳转
       if (
         !url.includes('/auth/login/') &&
@@ -120,13 +134,31 @@ export const api = {
   getAuthStatus: () =>
     http.get<AuthStatus>('/auth/status/').then(r => r.data),
 
+  getAuthCaptcha: () =>
+    http.get<CaptchaChallengeResponse>('/auth/captcha/').then(r => r.data),
+
+  verifyAuthCaptcha: (payload: {
+    challenge_id: string
+    offset_x: number
+    duration_ms: number
+    trail: Array<{ x: number; t: number }>
+  }) =>
+    http.post<CaptchaVerifyResponse>('/auth/captcha/verify/', payload).then(r => r.data),
+
   setupOwner: (payload: { username: string; password: string; confirm_password?: string; email?: string }) =>
     http.post<LoginResponse>('/auth/setup/', payload).then(r => r.data),
 
-  login: (username: string, password: string) => 
-    http.post<LoginResponse>('/auth/login/', { username, password }).then(r => r.data),
+  login: (username: string, password: string, captcha_token?: string) =>
+    http.post<LoginResponse>('/auth/login/', { username, password, captcha_token }).then(r => r.data),
 
-  register: (payload: { username: string; password: string; confirm_password?: string; email?: string }) => 
+  register: (payload: {
+    username: string
+    password: string
+    confirm_password?: string
+    invite_code?: string
+    email?: string
+    captcha_token?: string
+  }) =>
     http.post<LoginResponse>('/auth/register/', payload).then(r => r.data),
 
   logout: () => 
@@ -140,6 +172,15 @@ export const api = {
       '/auth/admin-sso-ticket/',
       { next },
     ).then(r => r.data),
+
+  getMcpTokenStatus: () =>
+    http.get<McpTokenStatusResponse>('/auth/mcp-token/').then(r => r.data),
+
+  rotateMcpToken: () =>
+    http.post<McpTokenRotateResponse>('/auth/mcp-token/').then(r => r.data),
+
+  revokeMcpToken: () =>
+    http.delete<McpTokenRevokeResponse>('/auth/mcp-token/').then(r => r.data),
 
   // 元数据 (学科、章节、年份、题型、错因、掌握度、灵感类型、状态、心态、已插卡带)
   getMeta: (params?: { scope?: ScopeMode; cartridge_id?: number }) =>

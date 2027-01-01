@@ -35,10 +35,10 @@ CODE_TTL_SECONDS = 120
 TXN_TTL_SECONDS = 600
 REFRESH_TTL_SECONDS = 90 * 24 * 3600
 MAX_LOGIN_ATTEMPTS = 8
-MAX_CLIENTS = 200
-MAX_REFRESH = 500
+MAX_CLIENTS = 1000
+MAX_REFRESH = 2000
 
-# Gemini 网页端与 Enterprise 文档中的官方回调。只匹配主机名和路径，避免用整段 URL 前缀被伪造域名绕过。
+# 国际/主流网页端与桌面客户端官方 OAuth 回调。只匹配主机名和路径，避免被伪造域名绕过。
 _GOOGLE_REDIRECT_PATHS = {
     "oauth-redirect.googleusercontent.com": ("/r/", "/a/"),
     "oauth-redirect-sandbox.googleusercontent.com": ("/r/", "/a/"),
@@ -49,13 +49,29 @@ _VERTEX_REDIRECT_PATH = "/oauth-redirect"
 # Grok 网页连接器的官方回调。只认这一条路径，尾部斜杠可有可无。
 _GROK_REDIRECT_HOST = "grok.com"
 _GROK_REDIRECT_PATH = "/connectors-oauth-exchange-code"
-# ChatGPT 连接器的官方回调。只认这一条路径，尾部斜杠可有可无。
+# ChatGPT 连接器的官方回调（含平台路径与兼容前缀）。
 _CHATGPT_REDIRECT_HOST = "chatgpt.com"
 _CHATGPT_REDIRECT_PATH = "/connector_platform_oauth_redirect"
-# Cursor 云端代理（含 Grok bot）动态注册时会一次提交这三条。自定义协议只接受这一条完整地址。
+_CHATGPT_REDIRECT_PREFIX = "/connector/oauth/"
+# Claude 官方网页 / Desktop / Mobile 连接器回调。
+_CLAUDE_REDIRECT_HOSTS = frozenset({"claude.ai", "claude.com"})
+_CLAUDE_REDIRECT_PATH = "/api/mcp/auth_callback"
+# VS Code Web 回调。
+_VSCODE_WEB_REDIRECT_HOST = "vscode.dev"
+_VSCODE_WEB_REDIRECT_PATH = "/redirect"
+# Cursor 云端代理与桌面协议。
 _CURSOR_REDIRECT_HOST = "www.cursor.com"
 _CURSOR_REDIRECT_PATH = "/agents/mcp/oauth/callback"
 _CURSOR_NATIVE_REDIRECT = "cursor://anysphere.cursor-mcp/oauth/callback"
+# 主流桌面客户端自定义 URI Scheme（无 fragment / userinfo / query，且必须有 host 或 path）。
+_DESKTOP_CUSTOM_SCHEMES = frozenset({
+    "vscode",
+    "vscode-insiders",
+    "trae",
+    "windsurf",
+    "claude",
+    "cherrystudio",
+})
 def _known_https_hosts() -> frozenset[str]:
     """从 MCP_HTTPS_HOSTS 读取反代后需要对外强制为 https 的主机名（逗号分隔）。"""
     raw = os.environ.get("MCP_HTTPS_HOSTS", "")
@@ -199,8 +215,17 @@ _REDIRECT_FORM_SOURCES = (
     "https://vertexaisearch.cloud.google.com",
     "https://grok.com",
     "https://chatgpt.com",
+    "https://claude.ai",
+    "https://claude.com",
+    "https://vscode.dev",
     "https://www.cursor.com",
     "cursor:",
+    "vscode:",
+    "vscode-insiders:",
+    "trae:",
+    "windsurf:",
+    "claude:",
+    "cherrystudio:",
     "http://127.0.0.1:*",
     "https://127.0.0.1:*",
     "http://localhost:*",
@@ -223,18 +248,21 @@ def _redirect_label(uri: str) -> str:
 
 
 def redirect_uri_allowed(uri: str) -> bool:
-    """回调只接受 Gemini、Grok、Cursor 的固定地址，或本机回环 http/https。"""
+    """回调只接受已知主流客户端固定地址、桌面自定义协议，或 RFC 8252 本机回环 http/https。"""
     parts = _split_uri(uri)
     if parts.fragment or parts.username or parts.password:
         return False
-    if not parts.scheme or not parts.hostname:
+    scheme = (parts.scheme or "").lower()
+    if not scheme:
         return False
-    host = parts.hostname.lower()
+    host = (parts.hostname or "").lower()
     path = parts.path or ""
     if not parts.query:
         if uri.strip() == _CURSOR_NATIVE_REDIRECT:
             return True
-        if parts.scheme == "https":
+        if scheme in _DESKTOP_CUSTOM_SCHEMES and (host or (path and path != "/")):
+            return True
+        if scheme == "https" and host:
             prefixes = _GOOGLE_REDIRECT_PATHS.get(host)
             if prefixes and any(path.startswith(prefix) for prefix in prefixes):
                 return True
@@ -242,11 +270,18 @@ def redirect_uri_allowed(uri: str) -> bool:
                 return True
             if host == _GROK_REDIRECT_HOST and path.rstrip("/") == _GROK_REDIRECT_PATH:
                 return True
-            if host == _CHATGPT_REDIRECT_HOST and path.rstrip("/") == _CHATGPT_REDIRECT_PATH:
+            if host == _CHATGPT_REDIRECT_HOST and (
+                path.rstrip("/") == _CHATGPT_REDIRECT_PATH
+                or path.startswith(_CHATGPT_REDIRECT_PREFIX)
+            ):
+                return True
+            if host in _CLAUDE_REDIRECT_HOSTS and path.rstrip("/") == _CLAUDE_REDIRECT_PATH:
+                return True
+            if host == _VSCODE_WEB_REDIRECT_HOST and path.rstrip("/") == _VSCODE_WEB_REDIRECT_PATH:
                 return True
             if host == _CURSOR_REDIRECT_HOST and path.rstrip("/") == _CURSOR_REDIRECT_PATH:
                 return True
-        if _loopback_enabled() and host in {"127.0.0.1", "localhost", "::1"} and parts.scheme in {"http", "https"}:
+        if _loopback_enabled() and host in {"127.0.0.1", "localhost", "::1"} and scheme in {"http", "https"}:
             return True
     for pattern in _extra_redirect_patterns():
         if _pattern_allows(pattern, uri):
@@ -265,16 +300,25 @@ def content_security_policy() -> str:
 
 
 def _csp_source(pattern: str) -> str:
-    """把额外回调前缀收成 CSP 主机源，供 form-action 放行跳转。"""
+    """把额外回调前缀收成 CSP 主机源或自定义协议源，供 form-action 放行跳转。"""
+    import re
+
     text = pattern[:-1] if pattern.endswith("*") else pattern
     parts = urllib.parse.urlsplit(text.strip())
-    if parts.scheme not in {"http", "https"} or not parts.hostname:
+    scheme = (parts.scheme or "").lower()
+    if not scheme:
         return ""
-    host = parts.hostname.lower()
-    if ":" in host and not host.startswith("["):
-        host = f"[{host}]"
-    port = f":{parts.port}" if parts.port else (":*" if pattern.endswith("*") else "")
-    return f"{parts.scheme}://{host}{port}"
+    if scheme in {"http", "https"}:
+        if not parts.hostname:
+            return ""
+        host = parts.hostname.lower()
+        if ":" in host and not host.startswith("["):
+            host = f"[{host}]"
+        port = f":{parts.port}" if parts.port else (":*" if pattern.endswith("*") else "")
+        return f"{scheme}://{host}{port}"
+    if re.fullmatch(r"[a-z][a-z0-9+.-]*", scheme):
+        return f"{scheme}:"
+    return ""
 
 
 def _canonical_resource(url: str) -> str:
@@ -473,9 +517,7 @@ class OAuthProvider:
         if method not in {"client_secret_basic", "client_secret_post", "none"}:
             raise OAuthError("invalid_client_metadata", "不支持的 token 端点认证方式")
         with self._lock:
-            dynamic_count = sum(1 for item in self._clients.values() if item.get("source") != "env")
-            if dynamic_count >= MAX_CLIENTS:
-                raise OAuthError("invalid_client_metadata", "已登记客户端过多", status=403)
+            self._evict_oldest_dynamic_clients()
             client_id = f"mcp_client_{secrets.token_urlsafe(18)}"
             secret = ""
             salt = secrets.token_hex(16)
@@ -485,7 +527,7 @@ class OAuthProvider:
                 "auth_method": method,
                 "redirect_mode": "exact",
                 "redirect_uris": cleaned,
-                "client_name": str(payload.get("client_name") or "Gemini")[:80],
+                "client_name": str(payload.get("client_name") or "AI 客户端")[:80],
                 "created_at": int(time.time()),
                 "source": "dcr",
             }
@@ -557,7 +599,7 @@ class OAuthProvider:
         record = self._txns.get(txn or "")
         if not record or record["expires_at"] < time.time():
             self._txns.pop(txn, None)
-            raise OAuthError("invalid_request", "授权请求已过期，请从 Gemini 重新发起")
+            raise OAuthError("invalid_request", "授权请求已过期，请从 AI 客户端重新发起")
         client = self._clients.get(record["client_id"]) or {}
         if cancel:
             self._txns.pop(txn, None)
@@ -570,7 +612,7 @@ class OAuthProvider:
             )
         if record["attempts"] >= MAX_LOGIN_ATTEMPTS:
             self._txns.pop(txn, None)
-            raise OAuthError("access_denied", "尝试次数过多，请从 Gemini 重新发起")
+            raise OAuthError("access_denied", "尝试次数过多，请从 AI 客户端重新发起")
 
         from django.contrib.auth import authenticate
         from django.db import close_old_connections
@@ -607,6 +649,7 @@ class OAuthProvider:
         logger.info("OAuth 授权码已签发，用户 id=%s", user.id)
         return {
             "kind": "redirect",
+            "client_name": client.get("client_name") or "AI 客户端",
             "location": _append_query(
                 record["redirect_uri"],
                 {
@@ -723,6 +766,27 @@ class OAuthProvider:
             self._save()
         if access:
             auth_manager.logout(access)
+
+    def _evict_oldest_dynamic_clients(self) -> None:
+        """动态客户端达到上限时按创建时间自动淘汰最旧记录，避免多端用户把名额打满。"""
+        dynamic_items = [
+            (cid, item) for cid, item in self._clients.items() if item.get("source") != "env"
+        ]
+        overflow = len(dynamic_items) - MAX_CLIENTS + 1
+        if overflow <= 0:
+            return
+        dynamic_items.sort(key=lambda pair: (pair[1].get("created_at", 0), pair[0]))
+        evicted_ids = {cid for cid, _ in dynamic_items[:overflow]}
+        for cid in evicted_ids:
+            self._clients.pop(cid, None)
+        now = time.time()
+        stale_refresh = [
+            key
+            for key, rec in self._refresh.items()
+            if rec.get("client_id") in evicted_ids or rec.get("expires_at", 0) < now
+        ]
+        for key in stale_refresh:
+            self._refresh.pop(key, None)
 
     def _prune_refresh(self) -> None:
         now = time.time()

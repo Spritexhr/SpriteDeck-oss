@@ -9,7 +9,6 @@
 | [`exam-paper-intake/`](exam-paper-intake/SKILL.md) | 通用试卷数字化、自适应切图（附 `scripts/crop_tight.py`）、批量入库与质检闭环 | `django_create_upload_session`、`django_inspect_upload_session`、`django_intake_exam_paper`、`django_check_quality`、`django_mutate` |
 | [`mistake-recorder/`](mistake-recorder/SKILL.md) | 错题拍照保留全幅（附 `scripts/process_image.py` 旋转校正）、LaTeX OCR、错因复盘与入库 | `django_create_upload_session`、`django_intake_mistake`、`django_check_quality`、`django_get_detail`、`django_mutate` |
 | [`mindmap-synthesizer/`](mindmap-synthesizer/SKILL.md) | 基于已有题库与错题按“四维认知模型”构建公式原生渲染的思维导图 | `django_query`、`django_mindmap_manage`、`django_mindmap_get`、`django_check_quality` |
-| [`exam-docx-export/`](exam-docx-export/SKILL.md) | AI 侧拉取题库并执行公式/下划线/括号净化，生成兼容 Pandoc 转 Word 的复习讲义 | `django_query`、`django_get_detail`、`django_check_quality`、`django_mutate` |
 
 ## 接入与安全准则
 

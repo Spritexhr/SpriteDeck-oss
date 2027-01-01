@@ -34,6 +34,7 @@ services:
       - INIT_ADMIN_USERNAME=${INIT_ADMIN_USERNAME:-}
       - INIT_ADMIN_PASSWORD=${INIT_ADMIN_PASSWORD:-}
       - INIT_ADMIN_EMAIL=${INIT_ADMIN_EMAIL:-}
+      - MCP_PUBLIC_BASE_URL=${MCP_PUBLIC_BASE_URL:-}
     command: ["gunicorn", "knowledge_db.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "1", "--threads", "8", "--worker-class", "gthread", "--worker-tmp-dir", "/dev/shm", "--max-requests", "2000", "--max-requests-jitter", "200", "--timeout", "120", "--keep-alive", "5"]
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://127.0.0.1:8000/api/v1/health/ || exit 1"]

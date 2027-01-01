@@ -18,6 +18,7 @@ from apps.common.views_auth import (
     api_auth_register,
     api_auth_logout,
     api_auth_me,
+    api_auth_mcp_token,
     api_health,
     login_required_api,
 )
@@ -90,6 +91,7 @@ __all__ = [
     "api_auth_register",
     "api_auth_logout",
     "api_auth_me",
+    "api_auth_mcp_token",
     "api_create_admin_sso_ticket",
     "api_health",
     "login_required_api",

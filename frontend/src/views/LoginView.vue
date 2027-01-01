@@ -12,11 +12,11 @@
       <Moon v-else class="w-4 h-4" :stroke-width="1.5" aria-hidden="true" />
     </button>
 
-    <!-- 登录 / 首次初始化暖纸卡片容器 -->
-    <div class="w-full max-w-[400px] relative z-10">
+    <!-- 登录 / 注册 / 首次初始化暖纸卡片容器 -->
+    <div class="w-full max-w-[420px] relative z-10">
       <div class="bg-surface-card dark:bg-dark-surface-card rounded-xl border border-border-subtle dark:border-dark-border-subtle shadow-overlay-light dark:shadow-overlay-dark p-7 sm:p-8 transition-colors">
         <!-- 头部品牌字标（滑卡 S 徽标 + Newsreader 衬线） -->
-        <div class="text-center space-y-2.5 mb-7">
+        <div class="text-center space-y-2.5 mb-6">
           <div class="inline-flex items-center justify-center gap-2.5">
             <BrandMark class="w-7 h-7 text-accent dark:text-accent-dark shrink-0" />
             <h1 class="font-serif text-[26px] font-medium tracking-[-0.02em] text-ink-primary dark:text-dark-ink-primary leading-none">
@@ -24,8 +24,37 @@
             </h1>
           </div>
           <p class="text-xs sm:text-sm text-ink-secondary dark:text-dark-ink-secondary">
-            {{ isSetupMode ? edition.setupSubtitle : edition.loginSubtitle }}
+            {{ subtitleText }}
           </p>
+        </div>
+
+        <!-- 多用户版：登录 / 邀请码注册 分段切换 -->
+        <div
+          v-if="showRegisterToggle"
+          role="tablist"
+          aria-label="登录或注册切换"
+          class="apple-segmented-container w-full grid grid-cols-2 mb-5"
+        >
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="!isRegisterMode"
+            @click="switchMode('login')"
+            class="apple-segmented-btn justify-center"
+            :class="!isRegisterMode ? 'apple-segmented-btn-active' : ''"
+          >
+            登录
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="isRegisterMode"
+            @click="switchMode('register')"
+            class="apple-segmented-btn justify-center"
+            :class="isRegisterMode ? 'apple-segmented-btn-active' : ''"
+          >
+            {{ authStore.registrationRequiresInvite ? '邀请码注册' : '注册账号' }}
+          </button>
         </div>
 
         <!-- 首次初始化提示条 -->
@@ -64,14 +93,33 @@
                 type="text"
                 autocomplete="username"
                 required
-                :placeholder="isSetupMode ? '设置所有者用户名（如 owner）' : '请输入登录用户名'"
+                :placeholder="usernamePlaceholder"
                 class="apple-input w-full !pl-9 !pr-3.5 !h-10"
               />
             </div>
           </div>
 
-          <!-- 邮箱（仅首次初始化可选） -->
-          <div v-if="isSetupMode" class="space-y-1.5">
+          <!-- 邀请码（多用户注册且要求邀请码） -->
+          <div v-if="isRegisterMode && authStore.registrationRequiresInvite" class="space-y-1.5">
+            <label for="login-invite-code" class="block text-xs font-medium text-ink-secondary dark:text-dark-ink-secondary">
+              邀请码
+            </label>
+            <div class="relative flex items-center">
+              <Ticket class="w-4 h-4 text-ink-muted dark:text-dark-ink-muted absolute left-3 pointer-events-none" :stroke-width="1.5" aria-hidden="true" />
+              <input
+                id="login-invite-code"
+                v-model="inviteCode"
+                type="text"
+                autocomplete="off"
+                required
+                placeholder="请输入内测邀请码"
+                class="apple-input w-full !pl-9 !pr-3.5 !h-10"
+              />
+            </div>
+          </div>
+
+          <!-- 邮箱（首次初始化或注册可选） -->
+          <div v-if="isSetupMode || isRegisterMode" class="space-y-1.5">
             <label for="login-email" class="block text-xs font-medium text-ink-secondary dark:text-dark-ink-secondary">
               邮箱（可选）
             </label>
@@ -99,9 +147,9 @@
                 id="login-password"
                 v-model="password"
                 :type="showPassword ? 'text' : 'password'"
-                :autocomplete="isSetupMode ? 'new-password' : 'current-password'"
+                :autocomplete="isSetupMode || isRegisterMode ? 'new-password' : 'current-password'"
                 required
-                :placeholder="isSetupMode ? '请设置至少 8 位强密码' : '请输入密码'"
+                :placeholder="isSetupMode || isRegisterMode ? '请设置至少 8 位密码' : '请输入密码'"
                 class="apple-input w-full !pl-9 !pr-10 !h-10"
               />
               <button
@@ -117,8 +165,8 @@
             </div>
           </div>
 
-          <!-- 确认密码（仅首次初始化） -->
-          <div v-if="isSetupMode" class="space-y-1.5">
+          <!-- 确认密码（首次初始化或注册） -->
+          <div v-if="isSetupMode || isRegisterMode" class="space-y-1.5">
             <label for="login-confirm-password" class="block text-xs font-medium text-ink-secondary dark:text-dark-ink-secondary">
               确认密码
             </label>
@@ -136,6 +184,13 @@
             </div>
           </div>
 
+          <!-- 拼图拖动验证码（仅多用户且后端开启时展示） -->
+          <SliderCaptcha
+            v-if="showCaptcha"
+            ref="captchaRef"
+            v-model="captchaToken"
+          />
+
           <!-- 唯一暖炭黑实心主按钮 -->
           <div class="pt-1.5">
             <button
@@ -145,19 +200,37 @@
             >
               <Loader2 v-if="loading" class="w-4 h-4 animate-spin" :stroke-width="1.75" aria-hidden="true" />
               <span v-if="isSetupMode">{{ loading ? '正在初始化...' : '创建唯一账号并进入' }}</span>
+              <span v-else-if="isRegisterMode">{{ loading ? '正在创建账号...' : '注册并进入工作台' }}</span>
               <span v-else>{{ loading ? '正在验证身份...' : '登录' }}</span>
             </button>
           </div>
         </form>
+
+        <!-- 返回公共只读预览链接 -->
+        <div
+          v-if="!isSetupMode && authStore.guestPreviewEnabled"
+          class="mt-4 text-center"
+        >
+          <router-link
+            to="/"
+            class="inline-flex items-center gap-1 text-xs font-medium text-ink-secondary dark:text-dark-ink-secondary hover:text-accent dark:hover:text-accent-dark transition-colors"
+          >
+            <ArrowLeft class="w-3.5 h-3.5" :stroke-width="1.5" aria-hidden="true" />
+            <span>返回公共只读预览</span>
+          </router-link>
+        </div>
 
         <!-- 账号模式说明 -->
         <p v-if="accountHint" class="mt-4 text-center text-xs text-ink-muted dark:text-dark-ink-muted leading-relaxed">
           {{ accountHint }}
         </p>
 
-        <!-- 底部安全与版本信息 -->
-        <div class="mt-6 pt-4 border-t border-border-subtle dark:border-dark-border-subtle flex items-center justify-between text-xs text-ink-muted dark:text-dark-ink-muted">
-          <span class="flex items-center gap-1.5">
+        <!-- 底部版本信息 -->
+        <div
+          class="mt-6 pt-4 border-t border-border-subtle dark:border-dark-border-subtle flex items-center text-xs text-ink-muted dark:text-dark-ink-muted"
+          :class="edition.loginFooterSecurity ? 'justify-between' : 'justify-end'"
+        >
+          <span v-if="edition.loginFooterSecurity" class="flex items-center gap-1.5">
             <ShieldCheck class="w-3.5 h-3.5 text-status-mounted-text dark:text-dark-status-mounted-text shrink-0" :stroke-width="1.5" aria-hidden="true" />
             <span>{{ edition.loginFooterSecurity }}</span>
           </span>
@@ -173,10 +246,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
   AlertCircle,
+  ArrowLeft,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -186,35 +260,92 @@ import {
   Moon,
   ShieldCheck,
   Sun,
+  Ticket,
   User,
 } from 'lucide-vue-next'
 import BrandMark from '@/components/common/BrandMark.vue'
+import SliderCaptcha from '@/components/common/SliderCaptcha.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useCartridgesStore } from '@/stores/cartridges'
 import { useTheme } from '@/composables/useTheme'
 import { getEditionCopy } from '@/config/edition'
+import { sanitizeRedirectPath } from '@/utils/guestAccess'
 
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
+const cartridgesStore = useCartridgesStore()
 const { isDark, toggleTheme } = useTheme()
 const edition = computed(() => getEditionCopy(authStore.isSingleUserMode))
-const accountHint = computed(() => (isSetupMode.value ? edition.value.setupAccountHint : edition.value.loginAccountHint))
 
 const username = ref('')
+const inviteCode = ref('')
 const email = ref('')
 const password = ref('')
 const confirmPassword = ref('')
+const captchaToken = ref('')
+const captchaRef = ref<{ reset: () => void } | null>(null)
 const showPassword = ref(false)
 const loading = ref(false)
 const statusLoading = ref(true)
 const isSetupMode = ref(false)
+const authMode = ref<'login' | 'register'>(route.query.tab === 'register' ? 'register' : 'login')
 const errorMessage = ref('')
 const usernameInputRef = ref<HTMLInputElement | null>(null)
+
+const showRegisterToggle = computed(() => !isSetupMode.value && authStore.registrationEnabled)
+const isRegisterMode = computed(() => showRegisterToggle.value && authMode.value === 'register')
+const showCaptcha = computed(() => !isSetupMode.value && authStore.captchaEnabled)
+
+const subtitleText = computed(() => {
+  if (isSetupMode.value) return edition.value.setupSubtitle
+  if (isRegisterMode.value) {
+    return authStore.registrationRequiresInvite ? '凭内测邀请码开通独立学习空间' : '创建独立个人学习空间'
+  }
+  return edition.value.loginSubtitle
+})
+
+const usernamePlaceholder = computed(() => {
+  if (isSetupMode.value) return '设置所有者用户名（如 owner）'
+  if (isRegisterMode.value) return '3~32 位字母、数字或下划线'
+  return '请输入登录用户名'
+})
+
+const accountHint = computed(() => {
+  if (isSetupMode.value) return edition.value.setupAccountHint
+  if (isRegisterMode.value) return '注册后默认自动挂载公开示范卡带，可随时在卡带盒热插拔'
+  if (authStore.registrationEnabled) return ''
+  return edition.value.loginAccountHint
+})
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    authMode.value = tab === 'register' ? 'register' : 'login'
+    errorMessage.value = ''
+  },
+)
+
+function resetCaptcha() {
+  captchaToken.value = ''
+  captchaRef.value?.reset()
+}
+
+function switchMode(mode: 'login' | 'register') {
+  authMode.value = mode
+  errorMessage.value = ''
+  if (showCaptcha.value) {
+    resetCaptcha()
+  }
+}
 
 onMounted(async () => {
   try {
     const status = await authStore.fetchAuthStatus()
     isSetupMode.value = !status.initialized && status.allow_setup
+    if (!authStore.registrationEnabled) {
+      authMode.value = 'login'
+    }
   } catch {
     isSetupMode.value = false
   } finally {
@@ -223,9 +354,18 @@ onMounted(async () => {
   }
 })
 
+function finalizeNavigation() {
+  cartridgesStore.setScope('all')
+  cartridgesStore.bumpRevision()
+  const redirect = sanitizeRedirectPath(route.query.redirect as string | undefined)
+  void router.replace(redirect)
+}
+
 async function handleSubmit() {
   if (isSetupMode.value) {
     await handleSetup()
+  } else if (isRegisterMode.value) {
+    await handleRegister()
   } else {
     await handleLogin()
   }
@@ -252,8 +392,7 @@ async function handleSetup() {
       email: email.value.trim(),
     })
     if (res.success) {
-      const redirect = (route.query.redirect as string) || '/'
-      router.replace(redirect)
+      finalizeNavigation()
     } else {
       errorMessage.value = res.message || '初始化失败'
     }
@@ -264,9 +403,25 @@ async function handleSetup() {
   }
 }
 
-async function handleLogin() {
+async function handleRegister() {
   if (!username.value.trim() || !password.value) {
-    errorMessage.value = '请输入用户名和密码'
+    errorMessage.value = '请填写用户名和密码'
+    return
+  }
+  if (authStore.registrationRequiresInvite && !inviteCode.value.trim()) {
+    errorMessage.value = '请输入内测邀请码'
+    return
+  }
+  if (password.value.length < 8) {
+    errorMessage.value = '密码长度至少为 8 位'
+    return
+  }
+  if (password.value !== confirmPassword.value) {
+    errorMessage.value = '两次输入的密码不一致'
+    return
+  }
+  if (showCaptcha.value && !captchaToken.value) {
+    errorMessage.value = '请先向右拖动滑块完成拼图验证'
     return
   }
 
@@ -274,15 +429,52 @@ async function handleLogin() {
   loading.value = true
 
   try {
-    const res = await authStore.login(username.value.trim(), password.value)
+    const res = await authStore.register({
+      username: username.value.trim(),
+      password: password.value,
+      confirm_password: confirmPassword.value,
+      invite_code: inviteCode.value.trim(),
+      email: email.value.trim(),
+      captcha_token: captchaToken.value,
+    })
     if (res.success) {
-      const redirect = (route.query.redirect as string) || '/'
-      router.replace(redirect)
+      finalizeNavigation()
+    } else {
+      errorMessage.value = res.message || '注册失败'
+      if (showCaptcha.value) resetCaptcha()
+    }
+  } catch (err: any) {
+    errorMessage.value = err.message || '注册异常，请稍后重试'
+    if (showCaptcha.value) resetCaptcha()
+  } finally {
+    loading.value = false
+  }
+}
+
+async function handleLogin() {
+  if (!username.value.trim() || !password.value) {
+    errorMessage.value = '请输入用户名和密码'
+    return
+  }
+  if (showCaptcha.value && !captchaToken.value) {
+    errorMessage.value = '请先向右拖动滑块完成拼图验证'
+    return
+  }
+
+  errorMessage.value = ''
+  loading.value = true
+
+  try {
+    const res = await authStore.login(username.value.trim(), password.value, captchaToken.value)
+    if (res.success) {
+      finalizeNavigation()
     } else {
       errorMessage.value = res.message || '用户名或密码错误'
+      if (showCaptcha.value) resetCaptcha()
     }
   } catch (err: any) {
     errorMessage.value = err.message || '登录异常，请稍后重试'
+    if (showCaptcha.value) resetCaptcha()
   } finally {
     loading.value = false
   }

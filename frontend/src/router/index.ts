@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -112,8 +113,13 @@ router.beforeEach(async (to, from, next) => {
     return next()
   }
 
-  // 访问受保护页面，若无 Token，立即跳转登录
+  // 访问受保护页面，若无 Token，先探测是否允许公共只读预览
   if (!token) {
+    const authStore = useAuthStore()
+    await authStore.ensureAuthStatus()
+    if (authStore.guestPreviewEnabled) {
+      return next()
+    }
     return next({
       name: 'login',
       query: { redirect: to.fullPath },
